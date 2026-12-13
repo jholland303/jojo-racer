@@ -10,29 +10,37 @@
 <meta name="theme-color" content="#d01012">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Lilita+One&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
 <style>
-:root{--c:#d01012;--ink:#1b1b1b;--yellow:#f5cd2f;--blue:#0055bf}
+:root{--c:#e4002b;--ink:#0d0a1f;--yellow:#f5cd2f;--blue:#1f6fd1}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--c);color:#fff;font:17px/1.35 Nunito,system-ui,sans-serif;overscroll-behavior:none}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-h1,h2,.big,.place{font-family:"Lilita One",system-ui,sans-serif;font-weight:400}
+h1,h2,.big,.place{font-family:Bangers,"Lilita One",system-ui,sans-serif;font-weight:400;letter-spacing:.03em}
 button,input{font:800 17px Nunito,system-ui,sans-serif}
-button{border:0;border-radius:14px;padding:14px 18px;min-height:48px;background:#fff;color:var(--ink);box-shadow:0 4px 0 rgba(0,0,0,.25)}
-button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.25)}
+button{border:3px solid var(--ink);border-radius:14px;padding:14px 18px;min-height:48px;background:#fff;color:var(--ink);box-shadow:4px 4px 0 var(--ink)}
+button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
 input[type=text]{width:100%;padding:14px;border-radius:12px;border:0;font-size:20px;color:var(--ink)}
 [hidden]{display:none!important}
 .screen{min-height:100%;padding:20px;display:grid;gap:14px;align-content:start;max-width:760px;margin:0 auto}
-h1{font-size:44px;line-height:1;margin:8px 0 0;text-shadow:0 4px 0 rgba(0,0,0,.25)}
+h1{font-size:60px;line-height:.9;margin:8px 0 0;-webkit-text-stroke:3px var(--ink);paint-order:stroke;text-shadow:5px 5px 0 var(--ink);transform:rotate(-3deg)}
+h1 span{color:var(--yellow)}
+body{background-image:radial-gradient(rgba(0,0,0,.16) 1.4px,transparent 1.6px);background-size:9px 9px}
 .err{background:#fff;color:var(--c);border-radius:12px;padding:10px 14px;font-weight:800}
 #join{background:var(--c)}
-.go{background:var(--yellow);font:400 28px "Lilita One",sans-serif}
-#lobby h2{margin:0;font-size:32px}
+.go{background:var(--yellow);font:400 34px Bangers,sans-serif;letter-spacing:.06em}
+#lobby h2{margin:0;font-size:40px;text-shadow:3px 3px 0 var(--ink)}
+#lobby h3{margin:6px 0 0;font:400 28px Bangers,sans-serif;letter-spacing:.05em;text-shadow:2px 2px 0 var(--ink)}
+#map{font-weight:800}
+#riders{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#riders button{padding:6px;display:grid;gap:4px;text-align:center;font-size:14px}
+#riders img{width:100%;border-radius:10px;display:block}
+#riders button[aria-pressed=true]{outline:5px solid var(--yellow);outline-offset:-1px}
 #cars{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
 #cars button{padding:6px;display:grid;gap:4px;text-align:center;font-size:14px}
 #cars img{width:100%;border-radius:10px;display:block}
 #cars button[aria-pressed=true]{outline:5px solid var(--yellow);outline-offset:-1px}
-.card{background:rgba(0,0,0,.22);border-radius:14px;padding:12px 14px}
+.card{background:rgba(13,10,31,.5);border-radius:14px;padding:12px 14px}
 label.toggle{display:flex;gap:10px;align-items:center;font-weight:800}
 label.toggle input{width:26px;height:26px}
 .upload{display:block;text-align:center;background:#fff;color:var(--ink);border-radius:14px;padding:14px;font-weight:800;box-shadow:0 4px 0 rgba(0,0,0,.25)}
@@ -62,13 +70,18 @@ progress{width:100%;height:14px}
 @media (orientation:portrait){body.racing #rotate{display:grid}}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .4s}
 #flash.on{opacity:.8;transition:none}
-#done .big{font-size:72px;line-height:1;text-align:center;margin-top:30px}
+#done .big{font-size:72px;line-height:1;text-align:center;margin-top:30px;-webkit-text-stroke:3px var(--ink);paint-order:stroke;text-shadow:5px 5px 0 var(--ink)}
+#trophy{font-size:120px;text-align:center;line-height:1}
+#warn{position:absolute;left:50%;top:76px;transform:translateX(-50%) rotate(-3deg);background:var(--ink);color:var(--yellow);border:4px solid var(--yellow);border-radius:12px;padding:4px 18px;font:400 40px Bangers,sans-serif;letter-spacing:.05em;pointer-events:none;animation:blink .3s steps(2) infinite;z-index:3}
+@keyframes blink{50%{background:var(--yellow);color:var(--ink)}}
+body.star #pad{animation:rainbow .6s linear infinite}
+@keyframes rainbow{0%{filter:hue-rotate(0)}100%{filter:hue-rotate(360deg)}}
 #reconnect{position:fixed;left:50%;top:12px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-weight:800;z-index:6}
 </style>
 </head>
 <body>
 <section id="join" class="screen">
-  <h1>Jojo Racer</h1>
+  <h1>JOJO <span>RACER</span></h1>
   <label>Your name<input type="text" id="name" maxlength="14" autocomplete="off" placeholder="Name"></label>
   <label>Room code<input type="text" id="room" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD"></label>
   <button class="go" id="joinBtn">Join race</button>
@@ -78,7 +91,10 @@ progress{width:100%;height:14px}
 
 <section id="lobby" class="screen" hidden>
   <h2 id="hello">You're in!</h2>
-  <div class="card">Pick your car. The race starts from the big screen.</div>
+  <div class="card"><span id="map"></span> Pick your rider and car. The race starts from the big screen.</div>
+  <h3>Rider</h3>
+  <div id="riders"></div>
+  <h3>Car</h3>
   <div id="cars"></div>
   <label class="upload">Add my scanned car (.glb)<input type="file" id="file"></label>
   <div id="up" class="card" hidden><div id="upMsg">Sending…</div><progress id="upBar" max="1" value="0"></progress></div>
@@ -96,9 +112,11 @@ progress{width:100%;height:14px}
     <div class="b" id="gas">GO</div>
   </div>
   <div id="overlay"></div>
+  <div id="warn" hidden>ROCKET COMING!</div>
 </section>
 
 <section id="done" class="screen" hidden>
+  <div id="trophy" hidden>🏆</div>
   <div class="big" id="doneText">Finished!</div>
   <div class="card" style="text-align:center">Look at the big screen</div>
 </section>

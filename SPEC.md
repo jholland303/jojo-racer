@@ -25,7 +25,9 @@ iPhone (play.html) ──┘                                  runs the whole gam
 | `site/play.html` | Phone page: join, car pick, upload, controller, finished |
 | `site/js/net.js` | Transport (PeerJS or BroadcastChannel), same interface |
 | `site/js/host.js` | Game: players, race, physics, CPU drivers, items, cameras, HUD |
-| `site/js/track.js` | Track from a spline: road, curbs, walls, scenery, items, pads |
+| `site/js/track.js` | Generic track builder from a map definition: road, ramps, gaps, ice/water zones, curbs, walls or fences, items, pads, podium spot |
+| `site/js/maps.js` | The four maps (points, heights, ramps, zones, theme, scenery) |
+| `site/js/riders.js` | Brick riders (seated in the car, standing on the podium) and the trophy |
 | `site/js/cars.js` | Built-in brick cars, scan loading + normalizing, IndexedDB, thumbnails |
 | `site/js/bricks.js` | Brick/stud helpers, palette, canvas textures |
 | `site/js/play.js` | Phone controller logic |
@@ -43,7 +45,10 @@ iPhone (play.html) ──┘                                  runs the whole gam
 | host→phone | `welcome` | `slot, color, name` |
 | host→phone | `full` | `why`: `race` or `full` |
 | host→phone | `cars` | `[{id, name, thumb}]` (thumb is a JPEG data URL) |
-| host→phone | `state` | `phase, place, n, lap, laps, item, cd, fin, carId`. Sent at 5 Hz |
+| host→phone | `state` | `phase, place, n, lap, laps, item, cd, fin, carId, riderId, map, star`. Sent at 5 Hz |
+| host→phone | `riders` | rider list with thumbnails |
+| host→phone | `warn` | a rocket is chasing you |
+| phone→host | `rider` | `riderId` |
 | host→phone | `buzz` | flash the screen (got hit) |
 | host→phone | `up-done` / `up-err` | `carId` / `msg` |
 
@@ -54,7 +59,8 @@ Host messages are validated and clamped. Names are escaped before going into the
 - 60 Hz fixed step. Arcade model: heading + forward speed, no physics engine. `MAXV 36, ACC 24, BRAKE 42, TURN 1.9`.
 - Walls everywhere. The track has a drivable half-width, and cars are pushed back and slowed by the angle of impact. Reset drops you mid-road.
 - Progress = signed sample index delta, so you can't cheat by reversing over the line. Finish at `laps × N`.
-- Rubber-banding: +8% top speed scaled by place (last gets the full amount). Items are weighted toward Turbo for trailing cars.
+- Rubber-banding: +8% top speed scaled by place (last gets the full amount). Item odds: Rocket 40% for everyone; last place also gets a 30% Star roll; the rest is Turbo/Brick/Shield weighted toward Turbo for trailing cars.
+- Heights: cars have y/vy and gravity (32). Ramps launch, gaps drop you and respawn you just past the gap. Ice lowers grip; water slows to 60%.
 - Race ends 3 s after all humans finish, or 30 s after the first human finishes.
 - A disconnected phone's car drives itself at cruise speed until it rejoins.
 - CPUs: chase a lookahead point with a wandering lane offset, lift on sharp bends, skill 0.90–0.96 so kids can win.
@@ -71,7 +77,7 @@ GLB → GLTFLoader (Draco + Meshopt supported) → rotate by `frontYaw` → scal
 
 ## 6. Art rules
 
-Toy-brick world, original. Studded baseplate, stacked walls in red/yellow/blue/white/green, glossy plastic (roughness 0.32). Never use the LEGO name or logo, minifigure likeness, or any Mario Kart names, items, characters or music.
+Toy-brick world, original. Studded baseplate, stacked walls in red/yellow/blue/white/green, glossy plastic (roughness 0.32). Private family build: the owner chose to use the real character names (Han Solo, Yoda, Ninja Turtle, Lightning McQueen, Mater, Miles Morales style). Keep it non-commercial and private; do not publish it as a product.
 
 ## 7. Backlog (in order)
 

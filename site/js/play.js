@@ -12,6 +12,8 @@ const ITEM_SVG = {
   turbo: '<svg viewBox="0 0 40 40"><path d="M6 30 20 16 34 30v-8L20 8 6 22z" fill="#fe8a18"/><path d="M6 38 20 24l14 14v-6L20 18 6 32z" fill="#f5cd2f"/></svg>',
   brick: '<svg viewBox="0 0 40 40"><rect x="4" y="16" width="32" height="18" rx="2" fill="#d01012"/><rect x="8" y="10" width="9" height="7" rx="2" fill="#d01012"/><rect x="23" y="10" width="9" height="7" rx="2" fill="#d01012"/></svg>',
   shield: '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="#36aebf" opacity=".5" stroke="#0055bf" stroke-width="3"/></svg>',
+  rocket: '<svg viewBox="0 0 40 40"><path d="M20 3c6 5 8 12 8 20H12c0-8 2-15 8-20z" fill="#e4002b"/><circle cx="20" cy="14" r="3.5" fill="#fff"/><path d="M12 22l-6 9h8zM28 22l6 9h-8z" fill="#f5cd2f"/><path d="M15 25h10l-5 12z" fill="#fe8a18"/></svg>',
+  star: '<svg viewBox="0 0 40 40"><path d="M20 3l5 11 12 1.5-9 8 2.5 12L20 30l-10.5 5.5L12 23.5l-9-8L15 14z" fill="#f5cd2f" stroke="#fe8a18" stroke-width="2"/><circle cx="16.5" cy="19" r="1.8" fill="#111"/><circle cx="23.5" cy="19" r="1.8" fill="#111"/></svg>',
 };
 
 // One id per phone so a phone that sleeps gets its own slot back. Test mode runs several
@@ -25,7 +27,7 @@ $('#room').value = (qs.get('r') || store.get('br-room') || '').toUpperCase();
 $('#name').value = store.get('br-name') || '';
 $('#auto').checked = store.get('br-auto') === '1';
 
-let conn = null, me = null, state = {}, cars = [], wantJoined = false, retryT;
+let conn = null, me = null, state = {}, cars = [], riders = [], warnT, wantJoined = false, retryT;
 const input = { s: 0, g: 0, b: 0, i: false, r: false };
 let gasHeld = false;
 
@@ -78,6 +80,8 @@ function onMsg(m) {
       err(m.why === 'race' ? 'A race is on. Join when it ends.' : 'The game is full (4 players).');
       break;
     case 'cars': cars = m.cars || []; drawCars(); break;
+    case 'riders': riders = m.riders || []; drawRiders(); break;
+    case 'warn': $('#warn').hidden = false; navigator.vibrate?.([80, 60, 80]); clearTimeout(warnT); warnT = setTimeout(() => { $('#warn').hidden = true; }, 2500); break;
     case 'state': state = m; applyState(); break;
     case 'buzz': flash(); break;
     case 'up-done': upDone('Your car is in the garage!'); break;
@@ -97,6 +101,21 @@ function drawCars() {
     return b;
   }));
 }
+function drawRiders() {
+  $('#riders').replaceChildren(...riders.map((r) => {
+    const b = document.createElement('button');
+    b.dataset.id = r.id;
+    b.setAttribute('aria-pressed', r.id === state.riderId);
+    const img = document.createElement('img'); img.src = r.thumb || ''; img.alt = '';
+    const s = document.createElement('span'); s.textContent = r.name;
+    b.append(img, s);
+    return b;
+  }));
+}
+$('#riders').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-id]');
+  if (b && conn) { conn.send({ t: 'rider', riderId: b.dataset.id }); state.riderId = b.dataset.id; drawRiders(); }
+});
 $('#cars').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-id]');
   if (b && conn) { conn.send({ t: 'pick', carId: b.dataset.id }); state.carId = b.dataset.id; drawCars(); }
@@ -108,10 +127,17 @@ function applyState() {
   if (s.phase === 'lobby') screen('lobby');
   else if (s.phase === 'results' || s.fin) {
     screen('done');
-    $('#doneText').textContent = s.place ? `You came ${ord(s.place)}!` : 'Finished!';
+    const won = s.phase === 'results' && s.place === 1;
+    $('#trophy').hidden = !won;
+    $('#doneText').textContent = won ? 'You won the trophy!' : s.place ? `You came ${ord(s.place)}!` : 'Finished!';
   } else screen('pad');
-  if (s.phase !== lastPhase) { lastPhase = s.phase; drawCars(); }
-  else $('#cars').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === s.carId));
+  if (s.phase !== lastPhase) { lastPhase = s.phase; drawCars(); drawRiders(); }
+  else {
+    $('#cars').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === s.carId));
+    $('#riders').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === s.riderId));
+  }
+  $('#map').textContent = s.map ? `Map: ${s.map}.` : '';
+  document.body.classList.toggle('star', !!s.star);
   $('#place').textContent = s.place ? ord(s.place) : '-';
   $('#lap').textContent = s.lap ? `Lap ${s.lap}/${s.laps}` : '';
   const it = $('#item');

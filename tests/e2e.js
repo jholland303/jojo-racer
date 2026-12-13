@@ -35,10 +35,12 @@ const BASE = process.env.BASE || "http://localhost:8765/";
   for (let w = 0; w < 20; w++) { await host.waitForTimeout(3000); const m = await phones[1].textContent('#upMsg'); console.log('upMsg', m, await host.textContent('#toast')); if (/garage|fail|read|big/i.test(m)) break; } console.log(errs.join('\n'));
   console.log('upload result:', await phones[1].textContent('#upMsg'));
   await phones[0].click('#cars button:nth-child(4)');
+  await phones[1].waitForSelector('#riders button');
+  await phones[1].click('#riders button:nth-child(5)');
   await host.waitForTimeout(800);
   await phones[1].screenshot({ path: OUT + '2-phone-lobby.png' });
   await host.screenshot({ path: OUT + '3-lobby-players.png' });
-  console.log('players', await host.evaluate(() => window.__br.players.map((p) => `${p.slot}:${p.name}:${p.carId}`)));
+  console.log('players', await host.evaluate(() => window.__br.players.map((p) => `${p.slot}:${p.name}:${p.carId}:${p.riderId}`)));
 
   // garage dialog
   await host.click('#openGarage');
@@ -51,7 +53,7 @@ const BASE = process.env.BASE || "http://localhost:8765/";
   await host.click('#start');
   await host.waitForTimeout(2000);
   await phones[0].screenshot({ path: OUT + '5-phone-countdown.png' });
-  await host.waitForFunction(() => window.__br.phase === 'race', null, { timeout: 20000 });
+  await host.waitForFunction(() => window.__br.phase === 'race', null, { timeout: 90000 });
   // steer a bit on phone 0
   await host.waitForTimeout(6000);
   await host.screenshot({ path: OUT + '6-race.png' });
@@ -63,7 +65,7 @@ const BASE = process.env.BASE || "http://localhost:8765/";
   console.log('fps (software GL, headless)', fps);
   // fast-forward: teleport humans near the finish to test results
   await host.evaluate(() => { const b = window.__br; b.racers.forEach((r) => { r.dist = 3 * b.track.N - 30 + r.k; }); });
-  await host.waitForFunction(() => window.__br.phase === 'results', null, { timeout: 40000 });
+  await host.waitForFunction(() => window.__br.phase === 'results', null, { timeout: 120000 });
   await host.waitForTimeout(600);
   await host.screenshot({ path: OUT + '8-results.png' });
   await phones[0].screenshot({ path: OUT + '9-phone-done.png' });

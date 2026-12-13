@@ -66,3 +66,29 @@ export function canvasTexture(w, h, draw) {
   t.anisotropy = 8;
   return t;
 }
+
+// Spider-web pattern on a 2D canvas context.
+export function drawWeb(x, cx, cy, r, color, lw = 2) {
+  x.strokeStyle = color; x.lineWidth = lw;
+  for (let a = 0; a < 8; a++) {
+    x.beginPath(); x.moveTo(cx, cy);
+    x.lineTo(cx + Math.cos(a * Math.PI / 4) * r * 1.4, cy + Math.sin(a * Math.PI / 4) * r * 1.4); x.stroke();
+  }
+  for (let k = 1; k <= 4; k++) {
+    x.beginPath();
+    for (let a = 0; a <= 8; a++) {
+      const px = cx + Math.cos(a * Math.PI / 4) * r * k / 3, py = cy + Math.sin(a * Math.PI / 4) * r * k / 3;
+      if (a) x.quadraticCurveTo(cx + Math.cos((a - 0.5) * Math.PI / 4) * r * k / 3.6, cy + Math.sin((a - 0.5) * Math.PI / 4) * r * k / 3.6, px, py); else x.moveTo(px, py);
+    }
+    x.stroke();
+  }
+}
+
+// Vertical gradient for scene.background.
+export function skyTexture(stops) {
+  return canvasTexture(4, 256, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, 0, h);
+    stops.forEach(([o, c]) => g.addColorStop(o, c));
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+  });
+}
