@@ -19,10 +19,12 @@ const BASE = process.env.BASE || "http://localhost:8765/";
   catch { console.log('phone join failed:', await ph.textContent('#err')); }
   await tv.click('#addKb');
   console.log('players', await tv.evaluate(() => window.__br.players.map((p) => p.name + '/' + p.kind)));
+  await ph.click('#lready');
+  await tv.waitForFunction(() => window.__br.players.every((p) => p.lobbyReady), null, { timeout: 15000 });
   await tv.click('#start');
   await tv.waitForFunction(() => window.__br.phase === 'ready', null, { timeout: 30000 });
-  await ph.waitForSelector('#item.readybtn', { timeout: 15000 });
-  await ph.click('#item', { force: true });
+  await ph.waitForSelector('#gas.readybtn', { timeout: 15000 });
+  await ph.click('#gas', { force: true });
   await tv.waitForTimeout(1500);
   console.log('after phone READY, phase =', await tv.evaluate(() => window.__br.phase), 'ready =', await tv.evaluate(() => window.__br.racers.map((r) => r.ready).join()));
   await tv.keyboard.press('Space');

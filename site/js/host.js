@@ -119,7 +119,7 @@ function freeRider() { const used = new Set(players.map((p) => p.riderId)); retu
 function addPlayer(fields) {
   const slot = freeSlot();
   if (slot < 0) return null;
-  const p = { slot, input: { s: 0, g: 0, b: 0, i: false, r: false }, carId: garage.cars[slot % garage.cars.length].id, riderId: freeRider(), connected: true, ...fields };
+  const p = { slot, lobbyReady: fields.kind === 'kb', input: { s: 0, g: 0, b: 0, i: false, r: false }, carId: garage.cars[slot % garage.cars.length].id, riderId: freeRider(), connected: true, ...fields };
   players.push(p);
   players.sort((a, b) => a.slot - b.slot);
   renderLobby();
@@ -205,6 +205,12 @@ function onConn(conn) {
       case 'pick':
         if (phase === 'lobby' && garage.get(m.carId)) { p.carId = m.carId; renderLobby(); sendState(p); }
         break;
+      case 'lready':
+        if (phase === 'lobby') { p.lobbyReady = !!m.on; renderLobby(); sendState(p); }
+        break;
+      case 'ready':
+        p.readyTap = true; // the GO button on the grid
+        break;
       case 'rider':
         if (phase === 'lobby' && RIDERS.some((r) => r.id === m.riderId)) { p.riderId = m.riderId; renderLobby(); sendState(p); }
         break;
@@ -252,7 +258,7 @@ function sendState(p) {
     place: r ? r.place + 1 : 0, n: racers.length,
     lap: r ? clamp(Math.floor(r.dist / track.N) + 1, 1, laps) : 0,
     item: r ? r.item : null, cd: phase === 'countdown' ? Math.ceil(cd) : 0, ready: r ? !!r.ready : false, fin: r ? r.finished : false,
-    star: r ? r.starT > 0 : false,
+    star: r ? r.starT > 0 : false, lready: !!p.lobbyReady,
   });
 }
 setInterval(() => players.forEach(sendState), 200);
@@ -337,8 +343,11 @@ function clearRace() {
   rockets.forEach((h) => scene.remove(h.mesh));
   racers = []; hazards = []; rockets = [];
 }
+function notReady() { return players.filter((p) => p.kind === 'phone' && !p.lobbyReady); }
 function startRace() {
   if (!players.length) return;
+  players.forEach((p) => { p.readyTap = false; });
+  $('#waitMsg').hidden = true;
   clearRace(); clearPodium();
   let k = 0;
   for (const p of players) racers.push(makeRacer(k++, { player: p, carId: p.carId, riderId: p.riderId, color: SLOTS[p.slot].n, name: p.name }));
@@ -635,7 +644,9 @@ function step(dt) {
     for (const r of racers) {
       if (!r.player) continue;
       const p = r.player;
-      const i = p.kind === 'kb' ? kbInput(p.kb).i : (p.input.i || !!p.tapI);
+      const kb = p.kind === 'kb' ? kbInput(p.kb) : null;
+      const i = kb ? (kb.i || kb.g > 0) : !!p.readyTap;
+      p.readyTap = false;
       if (i && !r.prevI && !r.ready) { r.ready = true; beep(520 + 120 * r.k, 0.12, 'square', 0.06); sendState(p); }
       r.prevI = i;
     }
@@ -931,9 +942,12 @@ function renderLobby() {
     const car = garage.get(p.carId) || garage.cars[0];
     const rd = RIDERS.find((r) => r.id === p.riderId) || RIDERS[0];
     const how = p.kind === 'kb' ? KB[p.kb].name : (p.connected ? 'Phone' : 'Phone (reconnecting…)');
-    return `<div class="slot" style="--c:${SLOTS[slot].hex}">
+    const ok = p.lobbyReady;
+    return `<div class="slot ${ok ? 'isready' : 'notready'}" style="--c:${SLOTS[slot].hex}">
+      ${ok ? '<span class="ok" title="Ready"><svg viewBox="0 0 24 24"><path d="M4 12.5 9.5 18 20 6.5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' : ''}
       <button class="x" data-rm="${slot}" aria-label="Remove player">×</button>
       <strong>${esc(p.name)}</strong><small>${esc(how)}</small>
+      <span class="state ${ok ? 'go' : 'wait'}">${ok ? 'Ready!' : 'Picking…'}</span>
       <div class="picks">
         <button class="pick" data-rider="${slot}" title="Change rider"><img src="${riderThumbs[rd.id] || ''}" alt=""><span>${esc(rd.name)}</span></button>
         <button class="pick" data-car="${slot}" title="Change car"><img src="${car.thumb}" alt=""><span>${esc(car.name)}</span></button>
@@ -942,6 +956,9 @@ function renderLobby() {
   }).join('');
   $('#slots').innerHTML = cards;
   $('#start').disabled = !players.length;
+  const wait = notReady();
+  $('#start').classList.toggle('waiting', wait.length > 0);
+  if (!$('#waitMsg').hidden) showWait();
   $('#addKb').disabled = players.filter((p) => p.kind === 'kb').length >= 2 || freeSlot() < 0;
 }
 
@@ -992,7 +1009,18 @@ $('#laps').addEventListener('click', (e) => {
   $('#laps').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
 });
 $('#cpu').onchange = (e) => { cpuOn = e.target.checked; };
-$('#start').onclick = () => { beep(1, 0.01, 'sine', 0.0001); startRace(); };
+function showWait() {
+  const wait = notReady();
+  if (!wait.length) { $('#waitMsg').hidden = true; return; }
+  $('#waitMsg').hidden = false;
+  $('#waitMsg').innerHTML = `Waiting on <b>${wait.map((p) => esc(p.name)).join(', ')}</b> to tap Ready<button id="goAnyway" class="mini">Start anyway</button>`;
+}
+$('#start').onclick = () => {
+  beep(1, 0.01, 'sine', 0.0001);
+  if (notReady().length) { showWait(); return; }
+  startRace();
+};
+$('#waitMsg').addEventListener('click', (e) => { if (e.target.closest('#goAnyway')) startRace(); });
 $('#again').onclick = () => startRace();
 $('#back').onclick = () => toLobby();
 $('#quit').onclick = () => toLobby();

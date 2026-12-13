@@ -123,7 +123,7 @@ function webPlane(size, color = '#ffffff') {
 }
 
 const NYC = {
-  id: 'nyc', name: 'Spider City NYC', blurb: 'Night city, a bridge over the river, and a rooftop jump',
+  id: 'nyc', name: 'Spider City NYC', blurb: 'Night city: Brooklyn Bridge, Statue of Liberty, Empire State and a rooftop jump',
   scale: 1.7, seed: 11,
   pts: [[0, 0], [90, 0], [130, 15], [140, 60], [125, 100], [85, 115], [40, 112], [0, 115], [-45, 112], [-80, 95], [-95, 55], [-80, 15], [-45, 2]],
   elev: (u) => 9 * (smooth(0.22, 0.27, u) - smooth(0.37, 0.42, u)) + 10 * (smooth(0.52, 0.57, u) - smooth(0.74, 0.78, u)),
@@ -140,6 +140,43 @@ const NYC = {
   decorate(c) {
     const T = c.THREE, b = buildingFactory(true);
     const cols = [0x4a4e69, 0x6d597a, 0x355070, 0x3d405b, 0x5c677d, 0x7a3e48, 0x2f3e46];
+    // Empire State Building in the middle of the loop
+    const bb0 = c.bounds, cx = (bb0.minX + bb0.maxX) / 2, cz = (bb0.minZ + bb0.maxZ) / 2;
+    const esb = new T.Group(); let y0 = 0;
+    for (const [w, h] of [[30, 34], [24, 40], [18, 26], [13, 14], [8, 8]]) { esb.add(at(b(w, h, w, 0x8c8577), 0, y0 + h / 2, 0)); y0 += h; }
+    const crown = new T.Mesh(new T.CylinderGeometry(2.4, 3.6, 8, 8), glow(0xffd27a, 0.8)); crown.position.y = y0 + 4; esb.add(crown);
+    const spire = new T.Mesh(new T.CylinderGeometry(0.25, 1.4, 22, 8), plastic(0xd9d9d9)); spire.position.y = y0 + 19; esb.add(spire);
+    const beacon = new T.Mesh(new T.SphereGeometry(1, 10, 8), glow(0xe4002b, 2)); beacon.position.y = y0 + 31; esb.add(beacon);
+    esb.position.set(cx, 0, cz); c.group.add(esb); c.reserve(cx, cz, 26);
+    c.anim((dt, t) => { beacon.material.emissiveIntensity = 1 + Math.sin(t * 4); });
+    // Statue of Liberty on her island in the river
+    {
+      const mid = c.at(0.32);
+      let best = null;
+      for (const d of [-130, 130, -170, 170]) { const x = mid.p.x + mid.l.x * d, z = mid.p.z + mid.l.z * d; if (!c.nearTrack(x, z, 40)) { best = [x, z]; break; } }
+      if (best) {
+        const lib = new T.Group(), stone = 0xb9a68a, cu = 0x6fb59b;
+        lib.add(at(cyl(16, 2, 0x5b8c3a, 24), 0, 1, 0));                     // island
+        lib.add(at(box(14, 4, 14, stone), 0, 4, 0)); lib.add(at(box(10, 13, 10, stone), 0, 12.5, 0)); lib.add(at(box(7.5, 2, 7.5, stone), 0, 20, 0));
+        const fig = new T.Group(); fig.position.y = 21;
+        fig.add(at(cyl(3.2, 15, cu, 14, 1.8), 0, 7.5, 0));                  // robe
+        fig.add(at(new T.Mesh(new T.SphereGeometry(1.7, 14, 10), plastic(cu)), 0, 16.2, 0)); // head
+        for (let k = 0; k < 7; k++) { const sp = new T.Mesh(new T.ConeGeometry(0.3, 2.2, 6), plastic(cu)); const a = -Math.PI / 2 + (k - 3) * 0.35; sp.position.set(Math.cos(a) * 1.6, 17.6, -Math.sin(a) * 1.6 * -1); sp.rotation.set(Math.sin(a) * -0.9, 0, Math.cos(a) * -0.9); fig.add(sp); }
+        const arm = new T.Group(); arm.position.set(1.9, 13.6, 0); arm.rotation.z = -0.15;
+        arm.add(at(box(1.1, 7, 1.1, cu), 0, 3.5, 0));
+        arm.add(at(cyl(0.8, 1.4, 0xd4a017, 10, 0.5), 0, 7.6, 0));
+        const flame = new T.Mesh(new T.ConeGeometry(0.9, 2.2, 10), glow(0xffa21a, 2)); flame.position.y = 9.3; arm.add(flame);
+        fig.add(arm);
+        fig.add(at(box(2.2, 3, 0.6, cu), -2.3, 10.5, 0.8));                 // tablet
+        lib.add(fig);
+        lib.position.set(best[0], 0, best[1]); lib.rotation.y = Math.atan2(mid.p.x - best[0], mid.p.z - best[1]);
+        lib.scale.setScalar(2.4);
+        // floodlit at night so she reads against the skyline
+        lib.traverse((o) => { if (o.isMesh && o !== flame && o.material.emissive) { o.material = o.material.clone(); o.material.emissive.copy(o.material.color).multiplyScalar(0.55); } });
+        c.group.add(lib); c.reserve(best[0], best[1], 60);
+        c.anim((dt, t) => { flame.scale.set(1, 0.85 + Math.random() * 0.3, 1); });
+      }
+    }
     // skyline all around
     c.scatter(120, (k) => {
       const w = 12 + c.rnd() * 14, d = 12 + c.rnd() * 14, h = 18 + c.rnd() * 70;
@@ -166,20 +203,25 @@ const NYC = {
     const mid = c.at(0.32), yaw = c.yawAt(0.32);
     const river = water(900, 70, 0x14365c, 0.92); river.position.set(mid.p.x, 0.06, mid.p.z); river.rotation.z = yaw; c.group.add(river);
     c.reserve(mid.p.x, mid.p.z, 40);
-    for (const u of [0.29, 0.35]) for (const s of [-1, 1]) {
-      const tw = new T.Group();
-      for (let r = 0; r < 14; r++) tw.add(at(brick(3, 2, 3, r % 2 ? 0x8d6e63 : 0xa1887f, false), 0, r * 2 + 1, 0));
-      tw.add(at(new T.Mesh(new T.BoxGeometry(1.2, 1.2, 1.2), glow(0xe4002b, 2)), 0, 29, 0));
-      c.place(tw, u, s * (c.half + 3.2), { y: c.gy[c.at(u).i] });
+    // Brooklyn Bridge style stone towers with twin pointed arches over the road
+    for (const u of [0.29, 0.35]) {
+      const tw = new T.Group(), stone = 0xa1887f, W = c.half * 2 + 8;
+      for (const s of [-1, 1]) tw.add(at(box(4, 22, 5, stone), s * W / 2, 11, 0)); // no pier in the road
+      tw.add(at(box(W + 4, 9, 5.4, stone), 0, 26.5, 0));
+      tw.add(at(box(W + 6, 1.2, 6, 0x8d6e63), 0, 31.6, 0));
+      for (const s of [-1, 1]) for (const f of [-1, 1]) { const arch = new T.Mesh(new T.ConeGeometry(W / 5, 6, 4), plastic(0x0d0a1f)); arch.rotation.y = Math.PI / 4; arch.position.set(s * W / 4, 26, f * 2.75); arch.scale.set(1, 1, 0.12); tw.add(arch); }
+      tw.add(at(new T.Mesh(new T.BoxGeometry(1.2, 1.2, 1.2), glow(0xe4002b, 2)), 0, 33, 0));
+      c.place(tw, u, 0, { y: c.gy[c.at(u).i] - 0.05 });
+      c.place(sign('BROOKLYN BRIDGE', 14, 2.2, { bg: '#0d0a1f', fg: '#ffd27a', size: 70, glow: true }), u, 0, { y: c.gy[c.at(u).i] + 26.5, yaw: 0 }).position.addScaledVector(c.at(u).t, -2.8);
     }
     for (const u of [0.29, 0.35]) {
-      const wb = webPlane(c.half * 2 + 6); c.place(wb, u, 0, { y: c.gy[c.at(u).i] + 19 });
+      const wb = webPlane(c.half * 2 + 2); c.place(wb, u + 0.004, 0, { y: c.gy[c.at(u).i] + 11 });
     }
     const cableMat = plastic(0xd9d9d9);
     for (const s of [-1, 1]) for (let k = 0; k < 13; k++) {
       const u = 0.29 + k * 0.005, p = c.at(u), top = c.at(0.29);
       const a = p.p.clone().addScaledVector(p.l, s * (c.half + 3)).setY(c.gy[p.i] + 1.5);
-      const tp = (k < 6 ? top : c.at(0.35)); const bpos = tp.p.clone().addScaledVector(tp.l, s * (c.half + 3.2)).setY(c.gy[tp.i] + 27);
+      const tp = (k < 6 ? top : c.at(0.35)); const bpos = tp.p.clone().addScaledVector(tp.l, s * (c.half + 4)).setY(c.gy[tp.i] + 30);
       const len = a.distanceTo(bpos);
       const cb = new T.Mesh(new T.CylinderGeometry(0.08, 0.08, len, 4), cableMat);
       cb.position.copy(a).add(bpos).multiplyScalar(0.5); cb.lookAt(bpos); cb.rotateX(Math.PI / 2); c.group.add(cb);
@@ -327,13 +369,52 @@ const PADRE = {
   },
 };
 
-// ---------------- BRAKES RIDGE (snow, slopes, ice) ----------------
+// ---------------- BRECKENRIDGE (Old Town, gondola, slopeside hotel, ice) ----------------
+function victorian(color, trim, w, h, label) {
+  const g = new THREE.Group();
+  g.add(at(box(w, h, 9, color), 0, h / 2, 0));
+  g.add(at(box(w + 0.6, 1.4, 0.6, trim), 0, h + 0.7, 4.6));            // false-front cornice
+  g.add(at(box(w + 0.4, 0.4, 9.4, 0xffffff), 0, h + 0.2, 0));          // snow on the roof
+  g.add(at(box(w, 0.25, 0.3, trim), 0, h * 0.5, 4.55));                // floor trim
+  const win = new THREE.MeshStandardMaterial({ color: 0x2b3a4a, emissive: 0xffc070, emissiveIntensity: 0.35 });
+  for (const x of [-w / 4, w / 4]) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.4, 0.2), win); m.position.set(x, h * 0.72, 4.55); g.add(m); }
+  const shop = new THREE.Mesh(new THREE.BoxGeometry(w * 0.7, h * 0.3, 0.2), win); shop.position.set(0, h * 0.25, 4.55); g.add(shop);
+  g.add(at(box(1.4, 2.6, 0.3, trim), w * 0.38, 1.3, 4.6));             // door
+  const awn = box(w * 0.8, 0.25, 2, trim); awn.position.set(0, h * 0.45, 5.4); awn.rotation.x = 0.35; g.add(awn);
+  if (label) { const sg = sign(label, w * 0.8, 1.2, { bg: '#fff8e7', fg: '#5a3416', size: 60, font: 'Georgia' }); sg.position.set(0, h * 0.58, 4.7); g.add(sg); }
+  return g;
+}
+function lodge() {
+  // big slopeside hotel: stone base, timber floors, warm windows, gables
+  const g = new THREE.Group(), W = 46, D = 18;
+  g.add(at(box(W, 6, D, 0x8d7f73), 0, 3, 0));
+  g.add(at(box(W, 14, D - 1, 0x7a4b2a), 0, 13, 0));
+  const win = new THREE.MeshStandardMaterial({ color: 0x2b3a4a, emissive: 0xffc070, emissiveIntensity: 0.6 });
+  for (let fl = 0; fl < 3; fl++) for (let k = 0; k < 9; k++) for (const sd of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 0.2), win); m.position.set(-W / 2 + 3.5 + k * 4.9, 9 + fl * 4.2, sd * (D / 2 - 0.4)); g.add(m); }
+  for (const x of [-W / 3, 0, W / 3]) {
+    const gable = new THREE.Mesh(new THREE.ConeGeometry(9, 7, 4), plastic(0x3b2a20)); gable.rotation.y = Math.PI / 4; gable.scale.set(1, 1, 1.3); gable.position.set(x, 23.5, 0); g.add(gable);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(8.6, 6.4, 4), plastic(0xffffff)); cap.rotation.y = Math.PI / 4; cap.scale.set(1, 0.4, 1.3); cap.position.set(x, 25.8, 0); g.add(cap);
+  }
+  g.add(at(box(W + 1, 0.6, D + 1, 0x3b2a20), 0, 20, 0));
+  const sg = sign('SLOPESIDE LODGE', 20, 2.6, { bg: '#3b2a20', fg: '#ffd27a', size: 72, glow: true, font: 'Georgia' }); sg.position.set(0, 7.5, D / 2 + 0.1); g.add(sg);
+  for (const x of [-6, 6]) g.add(at(box(1.2, 1.2, 1.2, 0xffd27a), x, 4, D / 2 + 0.4));
+  return g;
+}
+function skier(color) {
+  const g = new THREE.Group();
+  g.add(at(box(0.8, 1.2, 0.5, color), 0, 1.2, 0));
+  g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), plastic(0xf2c94c)), 0, 2.1, 0));
+  for (const x of [-0.25, 0.25]) g.add(at(box(0.15, 0.08, 2.4, 0x1b1b1b), x, 0.05, 0));
+  return g;
+}
+
+// ---------------- (formerly Brakes Ridge) ----------------
 const BRAKES = {
-  id: 'brakes', name: 'Brakes Ridge', blurb: 'Snowy mountain pass, a ski jump, bumps and an ice lake',
+  id: 'brakes', name: 'Breckenridge', blurb: 'Old Town Main Street, gondola, slopeside hotel, ski jump and an ice lake',
   scale: 1.6, seed: 23,
   pts: [[0, 0], [70, -15], [120, 0], [150, 40], [140, 85], [100, 100], [70, 80], [40, 100], [0, 120], [-50, 110], [-85, 80], [-90, 35], [-55, 5]],
   elev: (u) => 16 * smooth(0.12, 0.36, u) - 14 * smooth(0.41, 0.53, u) - 2 * smooth(0.55, 0.61, u)
-    + (u > 0.81 && u < 0.93 ? 2.6 * Math.sin(Math.PI * (u - 0.81) / 0.04) ** 2 : 0),
+    + (u > 0.80 && u < 0.88 ? 2.6 * Math.sin(Math.PI * (u - 0.80) / 0.04) ** 2 : 0),
   ramps: [{ u: 0.405, len: 10, h: 2.4 }],
   zones: [{ from: 0.63, to: 0.79, type: 'ice' }],
   noWalls: [[0.18, 0.24]],
@@ -347,6 +428,74 @@ const BRAKES = {
   },
   decorate(c) {
     const T = c.THREE;
+    // Old Town Main Street: colourful Victorian storefronts on both sides
+    const shops = [[0xd04a3a, 0xffffff, 'GENERAL STORE'], [0x2f6fb5, 0xffffff, 'CANDY'], [0xf2c94c, 0x7a4b2a, 'BAKERY'], [0x4a8f4a, 0xffffff, 'SKI SHOP'], [0x8e5bb5, 0xffffff, 'TOYS'], [0xe08a3c, 0xffffff, 'COCOA'], [0x3aa6a0, 0xffffff, 'BOOKS'], [0xc94f7c, 0xffffff, 'FUDGE']];
+    let shopN = 0;
+    for (let u = 0.895; u < 0.985; u += 0.0095) for (const side of [-1, 1]) {
+      const [col, trim, label] = shops[shopN++ % shops.length];
+      const h = 8 + ((shopN * 7) % 4);
+      const v = victorian(col, trim, 9, h, label);
+      c.place(v, u, side * (c.half + 7), { y: 0, yaw: side > 0 ? -Math.PI / 2 : Math.PI / 2 });
+      const q = c.at(u); c.reserve(q.p.x + q.l.x * side * (c.half + 7), q.p.z + q.l.z * side * (c.half + 7), 7);
+    }
+    // string lights across the street
+    for (let u = 0.9; u < 0.985; u += 0.019) {
+      const q = c.at(u), a = q.p.clone().addScaledVector(q.l, c.half + 2).setY(7), b = q.p.clone().addScaledVector(q.l, -(c.half + 2)).setY(7);
+      for (let k = 0; k <= 12; k++) { const f = k / 12, bulb = new T.Mesh(new T.SphereGeometry(0.22, 6, 4), glow([0xff4f4f, 0xffd27a, 0x4fd1ff, 0x7dff7d][k % 4], 1.5)); bulb.position.lerpVectors(a, b, f); bulb.position.y -= Math.sin(f * Math.PI) * 1.4; c.group.add(bulb); }
+      for (const side of [1, -1]) { const pole = box(0.3, 7.2, 0.3, 0x1b1b1b); c.place(pole, u, side * (c.half + 2), { y: 3.6 }); }
+    }
+    const ms = sign('MAIN STREET', 9, 1.6, { bg: '#1f5a2e', fg: '#fff', size: 70 });
+    c.place(ms, 0.892, c.half + 3, { y: 4.5, yaw: Math.PI });
+    // slopeside hotel, ski run and gondola up the peak
+    const hs = c.at(0.94);
+    let side = 0, B, P;
+    for (const sd of [1, -1]) {
+      const b0 = hs.p.clone().addScaledVector(hs.l, sd * (c.half + 48)).setY(0);
+      const p0 = hs.p.clone().addScaledVector(hs.l, sd * (c.half + 270)).setY(0);
+      if (!c.nearTrack(b0.x, b0.z, 30) && !c.nearTrack(p0.x, p0.z, 110)) { side = sd; B = b0; P = p0; break; }
+    }
+    if (side) {
+      const out = hs.l.clone().multiplyScalar(side), along = hs.t.clone();
+      const peakH = 90;
+      const peak = mountain(95, peakH, 0x8a96a6, 0xffffff); peak.position.copy(P); c.group.add(peak); c.reserve(P.x, P.z, 100);
+      // ski run: a white ramp from half way up the peak down to the hotel
+      const top = P.clone().addScaledVector(out, -40).setY(peakH * 0.55), bot = B.clone().addScaledVector(out, 14).setY(0.2);
+      const len = top.distanceTo(bot);
+      const run = new T.Mesh(new T.BoxGeometry(26, 1, len), plastic(0xffffff)); run.position.lerpVectors(top, bot, 0.5);
+      run.lookAt(top); c.group.add(run);
+      for (let k = 0; k < 14; k++) { const pt = pine(true); const f = (k % 7) / 7 + 0.05, sd2 = k < 7 ? -1 : 1; pt.position.lerpVectors(bot, top, f).addScaledVector(along, sd2 * 17); pt.position.y -= 3; c.group.add(pt); }
+      const skiers = [0xd01012, 0x1f6fd1, 0xf5cd2f, 0x00a843].map((col) => { const sk = skier(col); c.group.add(sk); return sk; });
+      c.anim((dt, t) => skiers.forEach((sk, k) => { const f = ((t * 0.04 + k / 4) % 1); sk.position.lerpVectors(top, bot, f); sk.position.addScaledVector(along, Math.sin(t * 1.5 + k * 2) * 7); sk.position.y += 0.6; sk.lookAt(bot.x, sk.position.y - 3, bot.z); }));
+      // the hotel right at the bottom of the run
+      const hotel = lodge(); hotel.position.copy(B); hotel.lookAt(hs.p.x, 0, hs.p.z); c.group.add(hotel); c.reserve(B.x, B.z, 30);
+      // gondola: base station beside the hotel, top station on the peak
+      const gb = B.clone().addScaledVector(along, 34).setY(0), gt = P.clone().addScaledVector(along, 34).addScaledVector(out, -20);
+      gt.y = peakH * 0.85;
+      for (const [pt, h] of [[gb, 0], [gt, gt.y]]) {
+        const st = new T.Group();
+        st.add(at(box(10, 7, 12, 0x6b3f22), 0, 3.5, 0)); const rf = new T.Mesh(new T.ConeGeometry(8.5, 4, 4), plastic(0x2f5d3a)); rf.rotation.y = Math.PI / 4; rf.position.y = 9; st.add(rf);
+        st.position.copy(pt).setY(h - (h ? 7 : 0)); c.group.add(st);
+      }
+      c.reserve(gb.x, gb.z, 12);
+      const A = gb.clone().setY(8), Z = gt.clone().setY(gt.y + 1);
+      const dir = Z.clone().sub(A), L = dir.length(); dir.normalize();
+      const sideV = new T.Vector3().crossVectors(dir, new T.Vector3(0, 1, 0)).normalize();
+      for (const o of [-1.6, 1.6]) { const cable = new T.Mesh(new T.CylinderGeometry(0.1, 0.1, L, 4), plastic(0x333333)); cable.position.lerpVectors(A, Z, 0.5).addScaledVector(sideV, o); cable.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir); c.group.add(cable); }
+      for (let k = 1; k < 5; k++) { const f = k / 5, pt = A.clone().lerp(Z, f); const tw = new T.Group(); tw.add(at(box(1, pt.y, 1, 0x9ba19d), 0, pt.y / 2, 0)); tw.add(at(box(5, 0.6, 0.8, 0x9ba19d), 0, pt.y, 0)); tw.position.set(pt.x, 0, pt.z); tw.lookAt(pt.x + sideV.x, 0, pt.z + sideV.z); c.group.add(tw); }
+      const cabins = [];
+      const cols = [0xd01012, 0xf5cd2f, 0x1f6fd1, 0x00a843, 0xfe8a18, 0x8e5bb5];
+      for (let k = 0; k < 12; k++) {
+        const cab = new T.Group();
+        cab.add(at(box(0.15, 1.4, 0.15, 0x333333), 0, -0.7, 0));
+        cab.add(at(box(2, 2, 2, cols[k % cols.length]), 0, -2.4, 0));
+        const gl = new T.Mesh(new T.BoxGeometry(2.05, 0.9, 1.6), new T.MeshStandardMaterial({ color: 0x9fd3ff, roughness: 0.1 })); gl.position.y = -2; cab.add(gl);
+        c.group.add(cab); cabins.push(cab);
+      }
+      c.anim((dt, t) => cabins.forEach((cab, k) => {
+        const f = (t * 0.03 + k / 12) % 1, up = f < 0.5, g = up ? f * 2 : (1 - f) * 2;
+        cab.position.lerpVectors(A, Z, g).addScaledVector(sideV, up ? -1.6 : 1.6);
+      }));
+    }
     c.scatter(70, () => pine(true), { r: 4, scale: [0.8, 1.5] });
     for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; const m = mountain(60 + c.rnd() * 40, 80 + c.rnd() * 60, 0x8a96a6, 0xffffff); m.position.set(Math.cos(a) * 420 + 20, 0, Math.sin(a) * 360 + 80); c.group.add(m); }
     // ice tunnel through the mountain
@@ -495,12 +644,11 @@ function windmill() {
 }
 
 const RANCH = {
-  id: 'ranch', name: 'Chula Vista Ranch', blurb: 'Dirt roads, cows and deer, drive through the barn and the pavilion',
+  id: 'ranch', name: 'Chula Vista Ranch', blurb: 'Dirt roads, cows and deer, a hay-bale jump, drive through the barn and the pavilion',
   scale: 1.6, seed: 31,
   pts: [[0, 0], [70, -5], [120, 15], [140, 55], [120, 95], [80, 105], [45, 90], [20, 110], [-25, 115], [-70, 95], [-90, 55], [-75, 15], [-40, 0]],
   elev: (u) => 4 * (smooth(0.40, 0.46, u) - smooth(0.52, 0.58, u)),
   ramps: [{ u: 0.8, len: 10, h: 2.6 }],
-  zones: [{ from: 0.806, to: 0.83, type: 'water' }],
   noWalls: [[0.245, 0.295], [0.62, 0.66]],
   items: [0.15, 0.45, 0.72],
   pads: [[0.36, 0], [0.785, -5], [0.785, 5], [0.93, 4]],
@@ -528,9 +676,7 @@ const RANCH = {
     }
     c.anim((dt, t) => dogs.forEach((d, k) => { d.userData.tail.rotation.y = Math.sin(t * 9 + k) * 0.6; if (d.userData.halo) { d.userData.halo.position.y = 4.5 + Math.sin(t * 2 + k) * 0.12; d.userData.halo.rotation.z = t; } }));
     const ds = c.at(0.02); c.reserve(ds.p.x + ds.l.x * -(c.half + 7), ds.p.z + ds.l.z * -(c.half + 7), 10);
-    // creek under the hay-bale jump
-    const ck = c.at(0.818); const creek = water(14, 700, 0x3a8fd6, 0.9); creek.position.set(ck.p.x, 0.06, ck.p.z); creek.rotation.z = c.yawAt(0.818) + Math.PI / 2; c.group.add(creek);
-    c.reserve(ck.p.x, ck.p.z, 14);
+    // hay bales line the jump
     for (const s of [-1, 1]) for (let k = 0; k < 3; k++) c.place(hay(), 0.794, s * (c.half + 2 + k * 3.2), { y: 0, yaw: Math.PI / 2 });
     // animals, trees, hay, windmill
     c.scatter(10, () => cow(), { r: 5 });

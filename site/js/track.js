@@ -27,6 +27,7 @@ export function buildTrack(scene, def) {
   const gy = new Float32Array(N), isVoid = new Uint8Array(N), floor = new Float32Array(N), noWall = new Uint8Array(N), ramp = new Uint8Array(N);
   const zone = new Array(N).fill('');
   for (let i = 0; i < N; i++) gy[i] = def.elev ? def.elev(S[i].u, S[i].p) : 0;
+  const base = Float32Array.from(gy);
   for (const r of def.ramps || []) {
     const a = U(r.u), len = r.len || 10;
     for (let k = 0; k <= len; k++) { const i = (a - len + k + N) % N; gy[i] += r.h * (k / len); ramp[i] = 1; }
@@ -77,7 +78,7 @@ export function buildTrack(scene, def) {
     const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize();
     if (n.y < 0 && key !== 'skirt') n.negate();
     for (let k = 0; k < 4; k++) B.nrm.push(n.x, n.y, n.z);
-    B.idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3);
+    B.idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); // counter-clockwise from above: faces up
   };
   const W2 = half + 1.2;
   const edge = (i, side, y) => S[i].p.clone().addScaledVector(S[i].l, side * W2).setY(y);
@@ -106,6 +107,41 @@ export function buildTrack(scene, def) {
     mesh.receiveShadow = true;
     if (key === 'skirt') mesh.castShadow = true;
     group.add(mesh);
+  }
+
+  // ---- ramps: hazard-striped sides, a lip, and arrow boards so they read as ramps ----
+  const hazard = canvasTexture(128, 64, (x, w, h) => { x.fillStyle = '#f5cd2f'; x.fillRect(0, 0, w, h); x.fillStyle = '#1b1b1b'; for (let k = -2; k < 6; k++) { x.beginPath(); x.moveTo(k * 32, h); x.lineTo(k * 32 + 16, h); x.lineTo(k * 32 + 48, 0); x.lineTo(k * 32 + 32, 0); x.fill(); } });
+  hazard.wrapS = hazard.wrapT = THREE.RepeatWrapping;
+  const hzMat = new THREE.MeshStandardMaterial({ map: hazard, roughness: 0.5, side: THREE.DoubleSide });
+  const arrowTex = canvasTexture(128, 128, (x, w, h) => { x.fillStyle = '#fe8a18'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(64, 14); x.lineTo(114, 70); x.lineTo(84, 70); x.lineTo(84, 114); x.lineTo(44, 114); x.lineTo(44, 70); x.lineTo(14, 70); x.closePath(); x.fill(); });
+  for (const r of def.ramps || []) {
+    const a = U(r.u), len = r.len || 10, pos = [], uv = [], idx = [];
+    const wq = (p0, p1, p2, p3, u0, u1, v0, v1) => { const o = pos.length / 3; for (const v of [p0, p1, p2, p3]) pos.push(v.x, v.y, v.z); uv.push(u0, v0, u1, v0, u0, v1, u1, v1); idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); };
+    for (let k = 0; k < len; k++) {
+      const i = (a - len + k + N) % N, j = (i + 1) % N;
+      for (const side of [1, -1]) {
+        const ti = edge(i, side, gy[i] + 0.06), tj = edge(j, side, gy[j] + 0.06);
+        wq(ti, tj, ti.clone().setY(base[i] - 0.05), tj.clone().setY(base[j] - 0.05), k / 2, (k + 1) / 2, 0, 1);
+      }
+    }
+    // lip: the vertical face at the top edge
+    const L = edge(a, 1, gy[a] + 0.06), R = edge(a, -1, gy[a] + 0.06);
+    wq(L, R, L.clone().setY(base[a] - 0.05), R.clone().setY(base[a] - 0.05), 0, W2 / 2, 0, 1);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, hzMat); m.castShadow = true; group.add(m);
+    // arrow boards on both sides before the ramp
+    const sb = S[(a - len - 4 + N) % N];
+    for (const side of [1, -1]) {
+      const post = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.2, 0.3), plastic(0x1b1b1b)); pole.position.y = 1.6; post.add(pole);
+      const board = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), new THREE.MeshStandardMaterial({ map: arrowTex, emissive: 0x552200, side: THREE.DoubleSide })); board.position.y = 3.6; post.add(board);
+      post.position.copy(sb.p).addScaledVector(sb.l, side * (half + 1.6)).setY(gy[sb.i]);
+      post.rotation.y = Math.atan2(sb.t.x, sb.t.z) + Math.PI;
+      group.add(post);
+    }
   }
 
   // ---- curbs and walls (instanced) ----

@@ -45,10 +45,12 @@ iPhone (play.html) ──┘                                  runs the whole gam
 | host→phone | `welcome` | `slot, color, name` |
 | host→phone | `full` | `why`: `race` or `full` |
 | host→phone | `cars` | `[{id, name, thumb}]` (thumb is a JPEG data URL) |
-| host→phone | `state` | `phase, place, n, lap, laps, item, cd, fin, carId, riderId, map, star`. Sent at 5 Hz |
+| host→phone | `state` | `phase, place, n, lap, laps, item, cd, fin, carId, riderId, map, star, ready, lready`. Sent at 5 Hz |
 | host→phone | `riders` | rider list with thumbnails |
 | host→phone | `warn` | a rocket is chasing you |
 | phone→host | `rider` | `riderId` |
+| phone→host | `lready` | `on` — lobby ready toggle (lobby only). Start race refuses while a phone player isn't ready, and lists who |
+| phone→host | `ready` | GO button tapped on the grid (phase `ready`) |
 | host→phone | `buzz` | flash the screen (got hit) |
 | host→phone | `up-done` / `up-err` | `carId` / `msg` |
 

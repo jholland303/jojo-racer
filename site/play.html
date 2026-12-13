@@ -32,6 +32,16 @@ body{background-image:radial-gradient(rgba(0,0,0,.16) 1.4px,transparent 1.6px);b
 #lobby h2{margin:0;font-size:40px;text-shadow:3px 3px 0 var(--ink)}
 #lobby h3{margin:6px 0 0;font:400 28px Bangers,sans-serif;letter-spacing:.05em;text-shadow:2px 2px 0 var(--ink)}
 #map{font-weight:800}
+.stack{display:grid;gap:14px}
+.spacer{height:70px}
+.readyBar{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:4;max-width:728px;margin:0 auto;font-size:38px}
+.mine{background:#fff;color:var(--ink);border:4px solid var(--ink);border-radius:20px;padding:18px;box-shadow:6px 6px 0 var(--ink);text-align:center;position:relative}
+.mine .tick{position:absolute;top:-18px;right:-12px;width:60px;height:60px;border-radius:50%;background:#18b04a;color:#fff;border:4px solid var(--ink);display:grid;place-items:center;font:900 34px Nunito,sans-serif}
+.mine .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mine figure{margin:0}.mine img{width:100%;max-height:34vh;object-fit:contain;border-radius:12px;background:#eee;display:block}
+.mine figcaption{font-weight:800;margin-top:4px}
+.mine .rdy{font-size:56px;color:#18b04a;-webkit-text-stroke:2px var(--ink);paint-order:stroke;margin-top:8px}
+.mine p{margin:4px 0 0}
 #riders{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 #riders button{padding:6px;display:grid;gap:4px;text-align:center;font-size:14px}
 #riders img{width:100%;border-radius:10px;display:block}
@@ -64,8 +74,10 @@ progress{width:100%;height:14px}
 #item svg{width:100%;height:100%}
 #item.empty{opacity:.45}
 #overlay.side{right:50%;font-size:40px;padding:0 20px}
-#item.readybtn{background:var(--yellow);font:400 30px Bangers,sans-serif;animation:pulse .8s ease-in-out infinite}
-@keyframes pulse{50%{transform:scale(1.08)}}
+#gas.green{background:#2bd15a}
+#gas.readybtn{background:var(--yellow);font:400 40px Bangers,sans-serif;animation:rblink .7s steps(1) infinite}
+@keyframes rblink{50%{background:#fff3a8;box-shadow:0 0 0 10px rgba(245,205,47,.55),0 6px 0 rgba(0,0,0,.3)}}
+.b.dim{opacity:.3;filter:grayscale(1);pointer-events:none}
 #brake{width:84px;height:84px;right:calc(min(44vh,170px) + 52px + env(safe-area-inset-right));bottom:18px;font-size:16px}
 #reset{width:64px;height:64px;right:calc(18px + env(safe-area-inset-right));top:12px;font-size:13px;border-radius:14px}
 #overlay{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font:400 64px "Lilita One",sans-serif;pointer-events:none;color:var(--yellow);-webkit-text-stroke:3px var(--ink);paint-order:stroke}
@@ -95,14 +107,27 @@ body.star #pad{animation:rainbow .6s linear infinite}
 <section id="lobby" class="screen" hidden>
   <h2 id="hello">You're in!</h2>
   <div class="card"><span id="map"></span> Pick your rider and car. The race starts from the big screen.</div>
-  <h3>Rider</h3>
-  <div id="riders"></div>
-  <h3>Car</h3>
-  <div id="cars"></div>
-  <label class="upload">Add my scanned car (.glb)<input type="file" id="file"></label>
-  <div id="up" class="card" hidden><div id="upMsg">Sending…</div><progress id="upBar" max="1" value="0"></progress></div>
-  <label class="toggle card"><input type="checkbox" id="auto"> Auto-gas (for little racers)</label>
-  <p class="small">Scan your car in the free Scaniverse app, then Share › Export › GLB, and add it here.</p>
+  <div id="picker" class="stack">
+    <h3>Rider</h3>
+    <div id="riders"></div>
+    <h3>Car</h3>
+    <div id="cars"></div>
+    <label class="upload">Add my scanned car (.glb)<input type="file" id="file"></label>
+    <div id="up" class="card" hidden><div id="upMsg">Sending…</div><progress id="upBar" max="1" value="0"></progress></div>
+    <label class="toggle card"><input type="checkbox" id="auto"> Auto-gas (for little racers)</label>
+    <p class="small">Scan your car in the free Scaniverse app, then Share › Export › GLB, and add it here.</p>
+    <div class="spacer"></div>
+    <button class="go readyBar" id="lready">I'm ready!</button>
+  </div>
+  <div id="mine" class="stack" hidden>
+    <div class="mine">
+      <div class="tick">✓</div>
+      <div class="two"><figure><img id="myRider" alt=""><figcaption id="myRiderName"></figcaption></figure><figure><img id="myCar" alt=""><figcaption id="myCarName"></figcaption></figure></div>
+      <div class="big rdy">READY!</div>
+      <p>Look at the big screen. The race starts when everyone is ready.</p>
+    </div>
+    <button id="change">Change rider or car</button>
+  </div>
 </section>
 
 <section id="pad" hidden>

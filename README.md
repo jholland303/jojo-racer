@@ -9,11 +9,11 @@ Build a brick car, scan it with an iPhone, race it in the browser. Phones are th
 ## Play
 1. Open the site on the computer that shows the race (plug into the TV with HDMI if you like). Click **Full screen**.
 2. Each kid scans the QR code with their iPhone camera, types a name, and taps **Join race**. Everyone must be on the same Wi-Fi.
-3. Pick a map on the computer. Each kid picks a rider and a car (on the phone, or by tapping the player card on the computer). Then press **Start race**.
+3. Pick a map on the computer. Each kid picks a rider and a car (on the phone, or by tapping the player card on the computer). Each phone taps **I'm ready!** (a green check shows on their card; **Change** un-readies). Press **Start race**: if someone isn't ready the screen says who we're waiting on. On the grid, the yellow blinking **READY** button (where GO is) starts the countdown once everyone taps it; it then turns green.
 
-Maps: **Spider City NYC** (night city, bridge, rooftop gap jump), **South Padre Island** (underwater glass tunnel, sandcastle, pier jump), **Brakes Ridge** (snowy slopes, ski jump, ice lake, snow tunnel), **Chula Vista Ranch** (dirt roads, barn and pavilion you drive through, cows, deer, three German Shepherds, hay-bale jump over a creek).
+Maps: **Spider City NYC** (night city, Brooklyn Bridge, Statue of Liberty, Empire State Building, rooftop gap jump), **South Padre Island** (underwater glass tunnel, sandcastle, pier jump), **Breckenridge** (Old Town Main Street, gondola, slopeside hotel, ski jump, ice lake, snow tunnel), **Chula Vista Ranch** (dirt roads, barn and pavilion you drive through, cows, deer, three German Shepherds, hay-bale jump).
 
-Riders: Jojo (main character), Han Solo, Yoda, Ninja Turtle, Dingo, Barry. Built-in cars include Lightning McQueen, Mater and the Miles Mobile.
+Riders: Jojo (main character), Han Solo, Yoda, Ninja Turtle, Dingo, Barry, No No, G, Quack Quack, Baby. Built-in cars include Lightning McQueen, Mater and the Miles Mobile.
 
 Mystery bricks: Turbo, Brick (drop behind you), Shield, **Rocket** (40% chance, chases the racer one place ahead) and **Star** (last place only: faster, see-through, can't be hit, spins out anyone it touches). Driving through a mystery brick while holding an item leaves it for someone else. The winner gets a trophy on the podium.
 

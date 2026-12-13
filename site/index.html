@@ -42,7 +42,7 @@ button:disabled{opacity:.45;cursor:default}
 .slot{position:relative;background:#fff;border:4px solid var(--ink);border-radius:18px;padding:14px;border-top:16px solid var(--c);min-height:150px;display:grid;gap:4px;align-content:start;box-shadow:6px 6px 0 var(--ink)}
 .slot strong{font-size:26px;line-height:1}
 .slot small{color:#555}
-.slot.empty{background:rgba(255,255,255,.12);border:3px dashed rgba(255,255,255,.5);place-content:center;text-align:center;box-shadow:none;color:#fff}
+.slot.empty{min-height:96px;background:rgba(255,255,255,.12);border:3px dashed rgba(255,255,255,.5);place-content:center;text-align:center;box-shadow:none;color:#fff}
 .slot.empty span{font:400 26px Bangers,sans-serif;letter-spacing:.05em}
 .slot.empty small{color:#d8d4ff}
 .x{position:absolute;top:8px;right:8px;padding:0;width:34px;min-height:34px;border-radius:50%;box-shadow:none;font-size:20px;border-width:2px}
@@ -56,7 +56,21 @@ button:disabled{opacity:.45;cursor:default}
 #laps button[aria-pressed=true]{background:var(--blue);color:#fff}
 label.toggle{display:flex;gap:8px;align-items:center;background:#fff;border:3px solid var(--ink);border-radius:12px;padding:8px 14px;font-weight:800;min-height:44px}
 label.toggle input{width:22px;height:22px}
-#start{background:var(--yellow);font:400 38px Bangers,sans-serif;letter-spacing:.06em;padding:10px 44px;box-shadow:6px 6px 0 var(--ink)}
+#start{background:var(--yellow);font:400 44px Bangers,sans-serif;letter-spacing:.06em;padding:10px 20px;box-shadow:6px 6px 0 var(--ink);width:100%}
+.left{display:grid;gap:14px}
+#openGarage{display:flex;align-items:center;justify-content:center;gap:10px;font:400 26px Bangers,sans-serif;letter-spacing:.05em;background:var(--cyan)}
+#openGarage svg{width:30px;height:30px}
+#waitMsg{background:var(--ink);color:var(--yellow);border:3px solid var(--yellow);border-radius:12px;padding:8px 12px;font-weight:800;text-align:center}
+.shead{display:flex;justify-content:space-between;align-items:center;gap:12px}
+button.mini{padding:4px 10px;min-height:32px;font-size:13px;box-shadow:2px 2px 0 var(--ink);border-width:2px}
+.ok{position:absolute;top:-22px;left:50%;transform:translateX(-50%);width:46px;height:46px;border-radius:50%;background:#18b04a;border:3px solid var(--ink);display:grid;place-items:center;box-shadow:3px 3px 0 var(--ink)}
+.ok svg{width:28px;height:28px}
+.slot.isready{outline:4px solid #18b04a;outline-offset:3px}
+#start.waiting{background:#ffe48a}
+#waitMsg .mini{margin-left:10px;vertical-align:middle}
+.slot .state{font-weight:800;font-size:13px}
+.slot .state.go{color:#18b04a}
+.slot .state.wait{color:#b36b00}
 .help{font-size:14px;background:rgba(255,255,255,.9);border:3px solid var(--ink);border-radius:14px;padding:10px 14px;margin:0}
 
 #hud{position:fixed;inset:0;pointer-events:none}
@@ -118,18 +132,21 @@ body.drag::after{content:"Drop the car scan here";position:fixed;inset:16px;bord
 <div id="loading" class="halftone">Building the city…</div>
 
 <section id="lobby" hidden>
-  <div class="panel" id="join">
-    <h1>JOJO <span>RACER</span></h1>
-    <p>Scan with your iPhone camera to join</p>
-    <div id="qr"></div>
-    <div id="code">····</div>
-    <span id="joinUrl"></span>
-    <span id="netStatus"></span>
+  <div class="left">
+    <button id="start" disabled>Start race</button>
+    <div id="waitMsg" hidden></div>
+    <button id="openGarage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10 12 3l10 7v11h-3v-8H5v8H2z" fill="currentColor"/><path d="M6 14h12v2H6zm0 3h12v2H6z" fill="currentColor"/></svg> Garage</button>
+    <div class="panel" id="join">
+      <h1>JOJO <span>RACER</span></h1>
+      <p>Scan with your iPhone camera to join</p>
+      <div id="qr"></div>
+      <div id="code">····</div>
+      <span id="joinUrl"></span>
+      <span id="netStatus"></span>
+    </div>
   </div>
   <div class="right">
-    <h2 class="sect">Pick a map</h2>
-    <div id="maps"></div>
-    <h2 class="sect">Racers</h2>
+    <div class="shead"><h2 class="sect">Racers</h2><button id="fs" class="mini">⛶ Full screen</button></div>
     <div id="slots"></div>
     <div class="opts">
       <div id="laps" role="group" aria-label="Laps">Laps
@@ -137,11 +154,10 @@ body.drag::after{content:"Drop the car scan here";position:fixed;inset:16px;bord
       </div>
       <label class="toggle"><input type="checkbox" id="cpu" checked> Computer racers</label>
       <button id="addKb">Add keyboard player</button>
-      <button id="openGarage">Garage</button>
-      <button id="fs">Full screen</button>
     </div>
-    <div class="row"><button id="start" disabled>Start race</button></div>
-    <p class="help">Phones: hold the left side and slide to steer, right thumb on Go. Keyboard: W A S D + Space, or arrows + Enter. Tap the rider or the car in a player card to change it. Mystery bricks can give a Rocket (chases the racer ahead) or, in last place, a Star (super fast and see-through).</p>
+    <h2 class="sect">Pick a map</h2>
+    <div id="maps"></div>
+    <p class="help">Each kid picks a rider and a car on their phone, then taps <b>Ready</b> (a green arrow shows on their card). Phones: slide on the left to steer, GO on the right. Keyboard: W A S D + Space, or arrows + Enter. Tap the rider or car in a card to change it from here.</p>
   </div>
 </section>
 

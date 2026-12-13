@@ -55,13 +55,30 @@ const BASE = process.env.BASE || "http://localhost:8765/";
 
   // start; phones use auto-gas
   for (const p of phones) await p.check('#auto');
+  // nobody ready yet: Start shows who we are waiting on
+  await host.click('#start');
+  await host.waitForSelector('#waitMsg:not([hidden])');
+  console.log('wait msg:', await host.textContent('#waitMsg'));
+  await host.screenshot({ path: OUT + '3b-lobby-waiting.png' });
+  await phones[0].click('#lready');
+  await phones[0].waitForSelector('#mine:not([hidden])');
+  await phones[0].click('#change');
+  await phones[0].waitForSelector('#picker:not([hidden])');
+  for (const p of phones) { await p.click('#lready'); await p.waitForSelector('#mine:not([hidden])'); }
+  await host.waitForFunction(() => document.querySelectorAll('#slots .ok').length === 2 && document.querySelector('#waitMsg').hidden);
+  await phones[1].screenshot({ path: OUT + '3c-phone-ready.png' });
+  await host.screenshot({ path: OUT + '3d-lobby-ready.png' });
+  console.log('lobby: both ready');
   await host.click('#start');
   await host.waitForTimeout(2000);
   await phones[0].screenshot({ path: OUT + '5-phone-countdown.png' });
   await host.waitForFunction(() => window.__br.phase === 'ready', null, { timeout: 30000 });
   await phones[0].screenshot({ path: OUT + '5b-phone-ready.png' });
   await host.screenshot({ path: OUT + '5c-host-ready.png' });
-  for (const p of phones) { await p.waitForSelector('#item.readybtn'); await p.click('#item', { force: true }); }
+  for (const p of phones) await p.waitForSelector('#gas.readybtn');
+  await phones[0].screenshot({ path: OUT + '5d-phone-ready-btn.png' });
+  for (const p of phones) await p.click('#gas', { force: true });
+  await phones[0].waitForSelector('#gas.green');
   await host.waitForFunction(() => window.__br.phase !== 'ready', null, { timeout: 30000 });
   console.log('all phones READY -> countdown');
   await host.waitForFunction(() => window.__br.phase === 'race', null, { timeout: 90000 });

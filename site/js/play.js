@@ -145,17 +145,32 @@ function applyState() {
     $('#riders').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === s.riderId));
   }
   $('#map').textContent = s.map ? `Map: ${s.map}.` : '';
+  // lobby: pick, then say ready (with a way back to change)
+  const lr = !!s.lready;
+  $('#picker').hidden = lr; $('#mine').hidden = !lr;
+  if (lr) {
+    const rd = riders.find((r) => r.id === s.riderId), cr = cars.find((c) => c.id === s.carId);
+    if (rd) { $('#myRider').src = rd.thumb || ''; $('#myRiderName').textContent = rd.name; }
+    if (cr) { $('#myCar').src = cr.thumb; $('#myCarName').textContent = cr.name; }
+  }
   document.body.classList.toggle('star', !!s.star);
   $('#place').textContent = s.place ? ord(s.place) : '-';
   $('#lap').textContent = s.lap ? `Lap ${s.lap}/${s.laps}` : '';
   const it = $('#item');
-  const key = s.phase === 'ready' ? (s.ready ? 'r1' : 'r0') : String(s.item);
+  const key = String(s.item);
   if (it.dataset.item !== key) {
     it.dataset.item = key;
-    it.innerHTML = s.phase === 'ready' ? (s.ready ? '✓' : 'READY') : s.item ? ITEM_SVG[s.item] : '';
-    it.classList.toggle('empty', s.phase !== 'ready' && !s.item);
-    it.classList.toggle('readybtn', s.phase === 'ready' && !s.ready);
+    it.innerHTML = s.item ? ITEM_SVG[s.item] : '';
+    it.classList.toggle('empty', !s.item);
   }
+  // grid: the GO button blinks READY; everything but Reset is greyed out until you tap it
+  if (s.phase !== 'ready') readySent = false;
+  const waiting = s.phase === 'ready' && !s.ready && !readySent;
+  $('#gas').classList.toggle('readybtn', waiting);
+  $('#gas').classList.toggle('green', !waiting);
+  updateGasLabel();
+  for (const id of ['#item', '#brake']) $(id).classList.toggle('dim', s.phase === 'ready');
+  $('#steer').classList.toggle('dim', s.phase === 'ready');
   $('#overlay').classList.toggle('side', s.phase === 'ready');
   $('#overlay').textContent = s.phase === 'ready' ? (s.ready ? 'Waiting for the others…' : 'Tap READY') : s.phase === 'countdown' ? (s.cd > 3 ? 'Ready' : String(s.cd || 'GO')) : '';
 }
@@ -191,13 +206,19 @@ function hold(id, on, off) {
   el.addEventListener('pointercancel', up);
   el.addEventListener('lostpointercapture', up);
 }
-hold('#gas', () => { gasHeld = true; }, () => { gasHeld = false; });
+let readySent = false;
+hold('#gas', () => {
+  if (state.phase === 'ready' && !state.ready) { if (conn) conn.send({ t: 'ready' }); readySent = true; $('#gas').classList.remove('readybtn'); $('#gas').classList.add('green'); updateGasLabel(); navigator.vibrate?.(60); return; }
+  gasHeld = true;
+}, () => { gasHeld = false; });
+$('#lready').onclick = () => { if (conn) { conn.send({ t: 'lready', on: true }); state.lready = true; applyState(); } };
+$('#change').onclick = () => { if (conn) { conn.send({ t: 'lready', on: false }); state.lready = false; applyState(); } };
 hold('#brake', () => { input.b = 1; }, () => { input.b = 0; });
 let itemTap = false;
 hold('#item', () => { input.i = true; itemTap = true; }, () => { input.i = false; });
 hold('#reset', () => { input.r = true; }, () => { input.r = false; });
 $('#auto').onchange = (e) => { store.set('br-auto', e.target.checked ? '1' : '0'); updateGasLabel(); };
-function updateGasLabel() { $('#gas').textContent = $('#auto').checked ? 'AUTO' : 'GO'; }
+function updateGasLabel() { $('#gas').textContent = $('#gas').classList.contains('readybtn') ? 'READY' : ($('#auto').checked ? 'AUTO' : 'GO'); }
 updateGasLabel();
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('gesturestart', (e) => e.preventDefault());
