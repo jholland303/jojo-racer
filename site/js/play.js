@@ -95,6 +95,7 @@ function onMsg(m) {
     case 'buzz': flash(); break;
     case 'up-done': upDone('Your car is in the garage!'); showPreview(m); break;
     case 'car-ok': showPreview(m); break;
+    case 'recipe-err': $('#codeMsg').textContent = m.msg; $('#codeMsg').hidden = false; $('#addCode').textContent = 'Add my car!'; break;
     case 'up-err': upDone(m.msg || 'Upload failed.'); break;
   }
 }
@@ -273,39 +274,71 @@ $('#file').onchange = async (e) => {
 function upDone(msg) { $('#up').hidden = false; $('#upMsg').textContent = msg; $('#upBar').value = 1; }
 
 // ---------- make-your-own-car coach ----------
-const steps = [...document.querySelectorAll('.step')];
-let step = 0, pv = null;
-function showStep(i) {
-  step = Math.max(0, Math.min(steps.length - 1, i));
-  steps.forEach((el, k) => { el.hidden = k !== step; });
-  $('#stepNo').textContent = `Step ${step + 1} of ${steps.length}`;
-  $('#prev').style.visibility = step ? 'visible' : 'hidden';
-  $('#next').hidden = step === steps.length - 1;
+// tracks: pick (choose), ai (Claude/ChatGPT car code), scan (advanced: 3D scan), preview
+const allSteps = [...document.querySelectorAll('.step')];
+let track = 'pick', step = 0, pv = null;
+const trackSteps = () => allSteps.filter((el) => el.dataset.track === track);
+function go(t, i = 0) {
+  track = t;
+  const list = trackSteps();
+  step = Math.max(0, Math.min(list.length - 1, i));
+  allSteps.forEach((el) => { el.hidden = el !== list[step]; });
+  const many = list.length > 1;
+  $('#stepNo').textContent = many ? `Step ${step + 1} of ${list.length}` : '';
+  $('.cnav').hidden = t === 'preview' || (!many && t === 'pick');
+  $('#prev').style.visibility = 'visible';
+  $('#next').hidden = step === list.length - 1;
   $('.steps').scrollTop = 0;
 }
-$('#makeCar').onclick = () => { $('#coach').hidden = false; showStep(pv ? 4 : 0); };
+$('#makeCar').onclick = () => { $('#coach').hidden = false; pv ? go('preview') : go('pick'); };
 $('#coachX').onclick = () => { $('#coach').hidden = true; };
-$('#prev').onclick = () => showStep(step - 1);
-$('#next').onclick = () => showStep(step + 1);
-showStep(0);
+$('#prev').onclick = () => (step ? go(track, step - 1) : go('pick'));
+$('#next').onclick = () => go(track, step + 1);
+$('#goAI').onclick = () => go('ai');
+$('#goScan').onclick = () => go('scan');
+$('#pvAgain').onclick = () => { pv = null; $('#preview').hidden = true; go('pick'); };
+go('pick');
+
+// the designer prompt for Claude / ChatGPT
+let promptText = null;
+fetch('car-prompt.txt').then((r) => r.text()).then((t) => { promptText = t; }).catch(() => {});
+$('#copyPrompt').onclick = async () => {
+  try {
+    if (!promptText) promptText = await (await fetch('car-prompt.txt')).text();
+    await navigator.clipboard.writeText(promptText);
+    $('#copyMsg').textContent = 'Copied! ✅ Now paste it into a new chat.';
+    $('#copyPrompt').textContent = 'Copied ✓';
+  } catch { $('#copyMsg').textContent = 'Could not copy. Tap "Show the designer text" below, then select all and copy.'; }
+};
+function sendCode(text) {
+  $('#codeMsg').hidden = true;
+  if (!/"bricks"/.test(text)) { $('#codeMsg').textContent = 'That is not a car code yet. In the chat, type done and copy the code it gives you.'; $('#codeMsg').hidden = false; return; }
+  if (!conn) return;
+  conn.send({ t: 'recipe', text });
+  $('#addCode').textContent = 'Building…';
+}
+$('#addCode').onclick = () => sendCode($('#code').value);
+$('#codeFile').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) sendCode(await f.text()); };
+
 function showPreview(m) {
   pv = { ...(pv || {}), ...m };
-  $('#coach').hidden = false; showStep(steps.length - 1);
+  $('#coach').hidden = false;
   $('#preview').hidden = false;
-  steps[steps.length - 1].classList.add('done');
-  $('.step.done .upload.big').firstChild.textContent = 'Pick a different file';
+  $('#addCode').textContent = 'Add my car!';
+  go('preview');
   paintPreview();
-  requestAnimationFrame(() => $('#preview').scrollIntoView({ block: 'start', behavior: 'smooth' }));
 }
 function paintPreview() {
   const c = cars.find((x) => x.id === pv.carId);
-  if (c) { $('#pvImg').src = c.thumb; if (document.activeElement !== $('#pvName')) $('#pvName').value = c.name; pv.mode = c.mode || pv.mode; }
+  if (c) { $('#pvImg').src = c.thumb; if (document.activeElement !== $('#pvName')) $('#pvName').value = c.name; pv.mode = c.mode || pv.mode; if (c.kind === 'recipe') pv.recipe = true; }
+  $('#pvScanOnly').hidden = !!pv.recipe;
   const brick = pv.mode === 'brick';
   $('#pvMode').textContent = brick ? '📷 Back to the scan' : '🧱 Make it bricks';
   $('#pvMode').setAttribute('aria-pressed', brick);
   $('#pvClean').textContent = pv.cleaned ? '✨ Clean-up on' : '✨ Clean-up off';
   $('#pvClean').setAttribute('aria-pressed', !!pv.cleaned);
-  $('#pvMsg').textContent = pv.hover ? 'It floats! 🛸 It was off the ground when you scanned it, so it hovers in the race.'
+  $('#pvMsg').textContent = pv.recipe ? 'Built from your car code! 🧱'
+    : pv.hover ? 'It floats! 🛸 It was off the ground when you scanned it, so it hovers in the race.'
     : pv.cleaned ? (pv.floor ? 'We cut away the floor and loose bits ✨' : 'We tidied up loose bits ✨') : 'Here is your car!';
 }
 $('#preview').addEventListener('click', (e) => {

@@ -68,7 +68,12 @@ button.mini{padding:6px 12px;min-height:36px;font-size:14px;box-shadow:2px 2px 0
 .cnav{display:grid;grid-template-columns:1fr 2fr;gap:12px;max-width:620px;width:100%;margin:0 auto}
 .upload.big{background:var(--yellow);font:400 30px Bangers,sans-serif;letter-spacing:.05em;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink)}
 #preview{display:grid;gap:10px;margin-top:10px}
-.step.done .pic,.step.done #up{display:none}.step.done h2{font-size:26px}.step.done .upload.big{font:800 15px Nunito,sans-serif;padding:8px;background:#fff;box-shadow:2px 2px 0 var(--ink)}
+button.choice{display:grid;gap:6px;width:100%;text-align:left;margin:10px 0;padding:16px;background:var(--yellow)}
+button.choice b{font:400 28px Bangers,sans-serif;letter-spacing:.04em}button.choice span{font-weight:700;font-size:15px}
+details.adv{margin-top:14px}details.adv summary{font-weight:800;color:#555;cursor:pointer}details.adv button.choice{background:#fff}
+#code{width:100%;font:13px/1.3 ui-monospace,Menlo,monospace;border:3px solid var(--ink);border-radius:12px;padding:10px;color:var(--ink)}
+.filepick{display:block;text-align:center;text-decoration:underline;margin-top:8px}.filepick input{display:none}
+.step .err{background:#ffe1e1;color:#a00000}
 #pvImg{width:100%;border-radius:14px;border:3px solid var(--ink)}
 #pvMsg{font-weight:800;font-size:18px;margin:0}
 .pvrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -153,29 +158,54 @@ body.star #pad{animation:rainbow .6s linear infinite}
 <div id="coach" hidden>
   <div class="cbar"><button id="coachX" class="mini">✕ Close</button><span id="stepNo"></span></div>
   <div class="steps">
-    <article class="step" data-step="1"><div class="pic">🧱🚗</div><h2>1. Build it</h2>
+    <article class="step" data-track="pick"><div class="pic">🏎️✨</div><h2>Make your own car</h2>
+      <button class="choice" id="goAI"><b>🤖 Design it with AI</b><span>Easiest. Take photos of your brick car, or just describe your dream car. Claude or ChatGPT makes it for you.</span></button>
+      <details class="adv"><summary>Advanced</summary>
+        <button class="choice" id="goScan"><b>📷 3D scan a real car</b><span>Scan your brick car with the Scaniverse app and upload the .glb file. Takes longer, looks the most real.</span></button>
+      </details></article>
+
+    <article class="step" data-track="ai"><div class="pic">📋</div><h2>1. Copy the designer</h2>
+      <p>Tap the button to copy the Jojo Racer car designer.</p>
+      <button class="upload big" id="copyPrompt">Copy the designer</button>
+      <p id="copyMsg" class="small"></p>
+      <p>Then open the <b>Claude</b> or <b>ChatGPT</b> app, start a <b>new chat</b>, and paste it in.</p>
+      <p class="small"><a id="showPrompt" href="car-prompt.txt" target="_blank">Show the designer text</a> if copying does not work.</p></article>
+    <article class="step" data-track="ai"><div class="pic">📸💬</div><h2>2. Show or tell</h2>
+      <ul><li><b>Take photos</b> of your brick car and send them, or</li><li><b>Describe</b> your dream car: colours, wheels, wings, anything!</li></ul>
+      <p>Answer its questions. When you love it, type <b>done</b>.</p>
+      <p>It gives you a <b>car code</b>. Tap <b>Copy</b> on the code.</p></article>
+    <article class="step" data-track="ai"><div class="pic">🏁</div><h2>3. Paste your car code</h2>
+      <textarea id="code" rows="5" placeholder="Paste the car code here" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+      <button class="upload big" id="addCode">Add my car!</button>
+      <label class="small filepick">or pick the car file<input type="file" id="codeFile" accept=".json,.txt,application/json,text/plain"></label>
+      <p id="codeMsg" class="err" hidden></p></article>
+
+    <article class="step" data-track="scan"><div class="pic">🧱🚗</div><h2>1. Build it</h2>
       <p>Build a car that fits on the <b>Jojo Racer mat</b>: bigger than the dark box, smaller than the light one.</p>
       <ul><li>Make it chunky and solid</li><li>Give it wheels</li><li>Make the front easy to spot (lights, a bumper, a driver)</li><li>Bright colours scan best. Skip clear and shiny pieces</li></ul></article>
-    <article class="step" data-step="2"><div class="pic">💡🗒️</div><h2>2. Set it up</h2>
+    <article class="step" data-track="scan"><div class="pic">💡🗒️</div><h2>2. Set it up</h2>
       <p>Put the car on the mat or a plain table, not carpet.</p>
       <ul><li>Bright room, no flash, no strong sun</li><li>Leave space to walk all the way round</li></ul></article>
-    <article class="step" data-step="3"><div class="pic">📱🔄</div><h2>3. Scan it</h2>
+    <article class="step" data-track="scan"><div class="pic">📱🔄</div><h2>3. Scan it</h2>
       <p>Open <b>Scaniverse</b> (free in the App Store), tap <b>+</b>, then <b>Object</b>.</p>
       <ul><li>Walk slowly round the car <b>3 times</b>: at car height, from above, and down low</li><li>Keep the car about half the screen</li><li>Move the phone, not the car</li><li>Process in <b>Detail</b> mode</li></ul></article>
-    <article class="step" data-step="4"><div class="pic">📤</div><h2>4. Save it</h2>
+    <article class="step" data-track="scan"><div class="pic">📤</div><h2>4. Save it</h2>
       <p>In your scan tap <b>Share › Export Model › GLB</b>, then <b>Save to Files</b>.</p>
       <p class="small">No need to crop. Jojo Racer cuts away the floor for you.</p></article>
-    <article class="step" data-step="5"><div class="pic">🏁</div><h2>5. Add it to the game</h2>
+    <article class="step" data-track="scan"><div class="pic">🏁</div><h2>5. Add it to the game</h2>
       <label class="upload big">Pick my car file<input type="file" id="file"></label>
-      <div id="up" class="card" hidden><div id="upMsg">Sending…</div><progress id="upBar" max="1" value="0"></progress></div>
+      <div id="up" class="card" hidden><div id="upMsg">Sending…</div><progress id="upBar" max="1" value="0"></progress></div></article>
+
+    <article class="step" data-track="preview"><h2>Your car!</h2>
       <div id="preview" hidden>
         <img id="pvImg" alt="Your car">
         <p id="pvMsg"></p>
         <p class="small">The orange arrow is the front. Turn it until the arrow sticks out of the front of your car.</p>
         <div class="pvrow"><button data-op="turn" data-v="1">⟲ Turn</button><button data-op="turn" data-v="-1">Turn ⟳</button></div>
-        <div class="pvrow"><button data-op="mode" id="pvMode">🧱 Make it bricks</button><button data-op="clean" id="pvClean">✨ Clean-up on</button></div>
+        <div class="pvrow" id="pvScanOnly"><button data-op="mode" id="pvMode">🧱 Make it bricks</button><button data-op="clean" id="pvClean">✨ Clean-up on</button></div>
         <label class="pvname">Car name<input type="text" id="pvName" maxlength="20" autocomplete="off"></label>
         <button class="go" id="pvDone">Looks good!</button>
+        <button id="pvAgain">Make another car</button>
       </div></article>
   </div>
   <div class="cnav"><button id="prev">‹ Back</button><button class="go" id="next">Next ›</button></div>

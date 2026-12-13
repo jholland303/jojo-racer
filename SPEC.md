@@ -53,6 +53,8 @@ iPhone (play.html) ──┘                                  runs the whole gam
 | phone→host | `car` | `carId, op ('turn'/'mode'/'clean'/'name'), v` — edit your own uploaded car (lobby only); host answers `car-ok` |
 | phone→host | `ready` | GO button tapped on the grid (phase `ready`) |
 | host→phone | `buzz` | flash the screen (got hit) |
+| phone→host | `recipe` | `text` — an AI car code (JSON, may be wrapped in chat text); host answers `up-done` (`recipe:true`) or `recipe-err` |
+| host→phone | `recipe-err` | `msg` — kid-friendly reason the car code did not work |
 | host→phone | `up-done` / `up-err` | `carId` / `msg` |
 
 Host messages are validated and clamped. Names are escaped before going into the page.

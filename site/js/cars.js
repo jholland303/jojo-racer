@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COLORS, plastic, canvasTexture, drawWeb, STUD_R, STUD_H } from './bricks.js';
 import { cleanScan, lighten, brickify } from './scanclean.js';
+import { parseRecipe, buildRecipe } from './recipe.js';
 
 export const CAR_LEN = 4.4;   // every car is scaled to this length (game units)
 export const MAX_H = 3.4;
@@ -699,6 +700,7 @@ export class Garage {
   }
 
   async _addScan(rec) {
+    if (rec.kind === 'recipe') return this._addRecipe(rec);
     const raw = await parseScan(rec.buffer.slice(0));
     const car = { id: rec.id, name: rec.name, builtin: false, rec, raw };
     this._prepare(car);
@@ -706,6 +708,23 @@ export class Garage {
     if (rec.frontYaw == null) rec.frontYaw = guessYaw(car.root);
     this._build(car);
     this.cars.push(car);
+    return car;
+  }
+  // a car designed with Claude/ChatGPT: a brick list (see recipe.js)
+  _addRecipe(rec) {
+    const r = parseRecipe(rec.text);
+    const car = { id: rec.id, name: rec.name, builtin: false, rec, recipe: true, root: buildRecipe(r), lift: 0 };
+    if (rec.frontYaw == null) rec.frontYaw = 0;
+    this._build(car);
+    this.cars.push(car);
+    return car;
+  }
+  async addRecipe(text) {
+    const r = parseRecipe(text); // throws a kid-friendly message if the code is broken
+    const rec = { id: 'r-' + Date.now().toString(36), kind: 'recipe', name: r.name, text, frontYaw: 0, createdAt: Date.now() };
+    const car = this._addRecipe(rec);
+    await dbPut(rec);
+    this.onChange();
     return car;
   }
   // auto clean-up (floor, loose bits), unless switched off for this car
@@ -731,7 +750,10 @@ export class Garage {
       tris = b.userData.bricks * 24;
       size = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3());
     }
-    Object.assign(car, { obj, tris, stats: statsFromSize(size), seat: { y: size.y - 0.35, z: -0.3 }, thumb: renderThumb(obj) });
+    let seat = { y: size.y - 0.35, z: -0.3 };
+    const mk = car.recipe && obj.getObjectByName('seat');
+    if (mk) { obj.updateMatrixWorld(true); const p = mk.getWorldPosition(new THREE.Vector3()); seat = { y: p.y + 0.2, z: p.z }; }
+    Object.assign(car, { obj, tris, stats: statsFromSize(size), seat, thumb: renderThumb(obj) });
   }
 
   async addFromBuffer(buffer, name) {
@@ -753,7 +775,7 @@ export class Garage {
   // 'scan' or 'brick'
   async setMode(id, mode) {
     const c = this.get(id);
-    if (!c || c.builtin || c.rec.mode === mode) return;
+    if (!c || c.builtin || c.recipe || c.rec.mode === mode) return;
     c.rec.mode = mode === 'brick' ? 'brick' : 'scan';
     this._build(c);
     await dbPut(c.rec);
@@ -762,7 +784,7 @@ export class Garage {
   // turn the automatic clean-up off if it cut away too much
   async setClean(id, on) {
     const c = this.get(id);
-    if (!c || c.builtin) return;
+    if (!c || c.builtin || c.recipe) return;
     c.rec.clean = !!on;
     this._prepare(c); await lighten(c.root); this._build(c);
     await dbPut(c.rec);
@@ -784,5 +806,5 @@ export class Garage {
   }
   get(id) { return this.cars.find((c) => c.id === id); }
   spawn(id) { return (this.get(id) || this.cars[0]).obj.clone(true); }
-  list() { return this.cars.map((c) => ({ id: c.id, name: c.name, thumb: c.thumb, mine: !c.builtin, mode: c.rec ? c.rec.mode || 'scan' : null })); }
+  list() { return this.cars.map((c) => ({ id: c.id, name: c.name, thumb: c.thumb, mine: !c.builtin, kind: c.recipe ? 'recipe' : c.builtin ? 'builtin' : 'scan', mode: c.rec ? c.rec.mode || 'scan' : null })); }
 }

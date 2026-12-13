@@ -3,6 +3,7 @@ import { hostRoom, newCode, isLocal, VERSION, scanKind, scanError } from './net.
 import { buildTrack, ROAD_W, CURB } from './track.js';
 import { MAPS, getMap } from './maps.js';
 import { Garage, CAR_LEN, renderThumb } from './cars.js';
+import { looksLikeRecipe } from './recipe.js';
 import { RIDERS, makeRider, makeTrophy } from './riders.js';
 import { COLORS, brick, canvasTexture, skyTexture } from './bricks.js';
 import { sfx, music, setMusic, musicIsOn, unlockAudio } from './sfx.js';
@@ -261,11 +262,23 @@ function onConn(conn) {
       case 'rider':
         if (phase === 'lobby' && RIDERS.some((r) => r.id === m.riderId)) { p.riderId = m.riderId; renderLobby(); sendState(p); }
         break;
+      case 'recipe': {
+        // a car code from Claude/ChatGPT, pasted or picked as a file on the phone
+        if (phase !== 'lobby') break;
+        const text = String(m.text || '').slice(0, 200000);
+        garage.addRecipe(text).then((car) => {
+          p.carId = car.id;
+          send(p, { t: 'up-done', carId: car.id, recipe: true });
+          renderLobby(); sendState(p);
+          toast(`${car.name} is in the garage`);
+        }).catch((e) => { send(p, { t: 'recipe-err', msg: e.message || 'That car code did not work. Copy it again.' }); });
+        break;
+      }
       case 'car': {
         // the phone's preview after an upload: turn it, brick version, clean-up on/off (own scanned car only)
         const c = garage.get(m.carId);
         if (phase !== 'lobby' || !c || c.builtin || p.carId !== c.id) break;
-        const done = () => send(p, { t: 'car-ok', carId: c.id, cleaned: !!c.cleaned, mode: c.rec.mode || 'scan', hover: !!c.obj.userData.hover });
+        const done = () => send(p, { t: 'car-ok', carId: c.id, recipe: !!c.recipe, cleaned: !!c.cleaned, mode: c.rec.mode || 'scan', hover: !!c.obj.userData.hover });
         if (m.op === 'turn') garage.turn(c.id, m.v > 0 ? 1 : -1).then(done);
         else if (m.op === 'mode') garage.setMode(c.id, m.v).then(done);
         else if (m.op === 'clean') garage.setClean(c.id, !!m.v).then(done);
@@ -1053,7 +1066,7 @@ function renderGarage() {
       ${c.builtin ? `<strong>${esc(c.name)}</strong>` : `<input value="${esc(c.name)}" data-rename="${c.id}" aria-label="Car name">`}
       <div class="bars"><span>Speed</span><i style="--v:${((c.stats.speed - 0.9) / 0.2) * 100}%"></i><span>Turning</span><i style="--v:${((c.stats.turn - 0.9) / 0.2) * 100}%"></i></div>
       ${c.builtin ? '<small>Built-in</small>' : `<div class="row"><button data-turn="${c.id}" data-d="1">Turn left</button><button data-turn="${c.id}" data-d="-1">Turn right</button><button data-del="${c.id}" class="del">Delete</button></div>
-      <div class="row"><button data-mode="${c.id}" aria-pressed="${c.rec.mode === 'brick'}">${c.rec.mode === 'brick' ? '🧱 Brick version' : '📷 Real scan'}</button><button data-clean="${c.id}" aria-pressed="${c.rec.clean !== false}">${c.rec.clean !== false ? (c.cleaned ? '✨ Cleaned up' : 'Clean-up found nothing') : 'Clean-up off'}</button></div>
+      ${c.recipe ? '<small>Designed with AI</small>' : `<div class="row"><button data-mode="${c.id}" aria-pressed="${c.rec.mode === 'brick'}">${c.rec.mode === 'brick' ? '🧱 Brick version' : '📷 Real scan'}</button><button data-clean="${c.id}" aria-pressed="${c.rec.clean !== false}">${c.rec.clean !== false ? (c.cleaned ? '✨ Cleaned up' : 'Clean-up found nothing') : 'Clean-up off'}</button></div>`}
       <small>${Math.round(c.tris / 1000)}k triangles${c.tris > 300000 ? ' · heavy, may slow the game' : ''}</small>`}
     </div>`).join('');
 }
@@ -1132,7 +1145,11 @@ $('#carGrid').addEventListener('change', (e) => { const i = e.target.closest('[d
 async function addFiles(files) {
   for (const f of files) {
     const buf = await f.arrayBuffer(), kind = scanKind(buf);
-    if (kind !== 'glb') { toast(scanError(kind, f.name)); continue; }
+    if (kind !== 'glb') {
+      const text = new TextDecoder().decode(buf.slice(0, 300000));
+      if (looksLikeRecipe(text)) { try { const c = await garage.addRecipe(text); toast(`${c.name} is in the garage`); } catch (e) { toast(e.message); } continue; }
+      toast(scanError(kind, f.name)); continue;
+    }
     toast(`Building ${f.name}…`);
     try { await garage.addFromBuffer(buf, f.name.replace(/\.[a-z0-9-]+$/i, '') || 'My car'); toast('Added to the garage'); }
     catch (e) { console.error(e); toast('Could not read that file. Export as GLB and try again.'); }

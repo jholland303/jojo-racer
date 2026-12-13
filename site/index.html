@@ -184,7 +184,7 @@ body.drag::after{content:"Drop the car scan here";position:fixed;inset:16px;bord
 
 <dialog id="garage">
   <div class="ghead"><h2>Garage</h2><button id="closeGarage">Done</button></div>
-  <label class="drop">Drop a car scan (.glb) here or tap to choose a file<input type="file" id="file" accept=".glb,.gltf,model/gltf-binary" multiple></label>
+  <label class="drop">Drop a car scan (.glb) or an AI car code (.json) here, or tap to choose<input type="file" id="file" accept=".glb,.gltf,.json,.txt,model/gltf-binary,application/json,text/plain" multiple></label>
   <div id="carGrid"></div>
   <p class="tips">Scan in Scaniverse (free) on the iPhone: put the car on a patterned placemat, soft daylight, slow loop around it. Crop out the table, then Share › Export › GLB. Upload from the phone's join screen or AirDrop to this computer and drop it here. The orange arrow on each picture points to the front. Use Turn left / Turn right until it points out of the car's nose. Cars are saved in this browser only.</p>
 </dialog>

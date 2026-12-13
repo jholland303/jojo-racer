@@ -30,6 +30,25 @@ const BASE = process.env.BASE || "http://localhost:8765/";
   }
   await phones[0].waitForSelector('#cars button');
   console.log('cars on phone:', await phones[0].$$eval('#cars button', (b) => b.length));
+  // phone 1 makes a car with the AI designer: paste the code Claude/ChatGPT gave
+  {
+    const t = require('fs').readFileSync(__dirname + '/../site/car-prompt.txt', 'utf8');
+    let code = t.slice(t.indexOf('{ "jojoracer"')); code = code.slice(0, code.indexOf('```'));
+    await phones[0].click('#makeCar');
+    await phones[0].click('#goAI');
+    await phones[0].click('#next'); await phones[0].click('#next');
+    await phones[0].fill('#code', '{"name":"oops","bricks":[]}');
+    await phones[0].click('#addCode');
+    await phones[0].waitForSelector('#codeMsg:not([hidden])', { timeout: 30000 });
+    console.log('bad code message:', await phones[0].textContent('#codeMsg'));
+    await phones[0].fill('#code', 'Here is your car!\n```json\n' + code + '\n```');
+    await phones[0].click('#addCode');
+    await phones[0].waitForSelector('#preview:not([hidden])', { timeout: 60000 });
+    await phones[0].waitForFunction(() => document.querySelector('#pvScanOnly').hidden && /code/.test(document.querySelector('#pvMsg').textContent), null, { timeout: 30000 });
+    console.log('AI car preview:', await phones[0].textContent('#pvMsg'), '| name', await phones[0].inputValue('#pvName'));
+    await phones[0].screenshot({ path: OUT + '1b-phone-ai-car.png' });
+    await phones[0].click('#pvDone');
+  }
   // phone 2 uploads a scan
   // a photo is refused with a clear message
   await phones[1].setInputFiles('#file', { name: 'IMG_1758.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0]) });
