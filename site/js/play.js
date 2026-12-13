@@ -274,9 +274,9 @@ $('#file').onchange = async (e) => {
 function upDone(msg) { $('#up').hidden = false; $('#upMsg').textContent = msg; $('#upBar').value = 1; }
 
 // ---------- make-your-own-car coach ----------
-// tracks: pick (choose), ai (Claude/ChatGPT car code), scan (advanced: 3D scan), preview
+// tracks: scan (3D scan coach, the default), ai (Claude/ChatGPT car code, beta), preview
 const allSteps = [...document.querySelectorAll('.step')];
-let track = 'pick', step = 0, pv = null;
+let track = 'scan', step = 0, pv = null;
 const trackSteps = () => allSteps.filter((el) => el.dataset.track === track);
 function go(t, i = 0) {
   track = t;
@@ -285,19 +285,19 @@ function go(t, i = 0) {
   allSteps.forEach((el) => { el.hidden = el !== list[step]; });
   const many = list.length > 1;
   $('#stepNo').textContent = many ? `Step ${step + 1} of ${list.length}` : '';
-  $('.cnav').hidden = t === 'preview' || (!many && t === 'pick');
+  $('.cnav').hidden = t === 'preview';
+  $('#prev').disabled = t === 'scan' && step === 0;
   $('#prev').style.visibility = 'visible';
   $('#next').hidden = step === list.length - 1;
   $('.steps').scrollTop = 0;
 }
-$('#makeCar').onclick = () => { $('#coach').hidden = false; pv ? go('preview') : go('pick'); };
+$('#makeCar').onclick = () => { $('#coach').hidden = false; pv ? go('preview') : go('scan'); };
 $('#coachX').onclick = () => { $('#coach').hidden = true; };
-$('#prev').onclick = () => (step ? go(track, step - 1) : go('pick'));
+$('#prev').onclick = () => (step ? go(track, step - 1) : go('scan'));
 $('#next').onclick = () => go(track, step + 1);
 $('#goAI').onclick = () => go('ai');
-$('#goScan').onclick = () => go('scan');
-$('#pvAgain').onclick = () => { pv = null; $('#preview').hidden = true; go('pick'); };
-go('pick');
+$('#pvAgain').onclick = () => { pv = null; $('#preview').hidden = true; go('scan'); };
+go('scan');
 
 // the designer prompt for Claude / ChatGPT
 let promptText = null;

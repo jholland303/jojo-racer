@@ -42,14 +42,14 @@ Open http://localhost:8765/?local for the TV page and http://localhost:8765/play
 ## Make your own car
 On the phone tap **Make my own car**. Two ways:
 
-**Design it with AI (easiest).** Tap *Copy the designer*, paste it into a new Claude or ChatGPT chat, then add photos
+**Design it with AI (beta, being tested; a link at the top of the scan guide).** Tap *Copy the designer*, paste it into a new Claude or ChatGPT chat, then add photos
 of a brick car or describe one. Say **done** and the chat gives a *car code* (JSON). Paste it on the phone (or pick the
 `.json` file, or drop it in the Garage on the computer). The game builds the car from bricks. The designer prompt is
 `site/car-prompt.txt`. Car code: `{"jojoracer":1,"name","bricks":[{x,y,z,w,d,h,color,shape}],"wheels":[{z,size,color}],"seat":{x,z}}`
 in stud units (x left→right, z back→front, y in brick heights; shapes brick/tile/slope/slope-back/round; up to 400 bricks).
 See `site/js/recipe.js`.
 
-**Advanced: 3D scan a real car.** A 5-step guide (build, set up, scan in Scaniverse, export GLB, upload).
+**3D scan a real car (the default).** A 5-step guide (build, set up, scan in Scaniverse, export GLB, upload).
 Print the size guide mat at `template.pdf` (100% / actual size). Uploaded scans are cleaned automatically in the
 browser (floor and loose bits removed, levelled, heavy scans thinned; no AI service, nothing leaves the computer).
 A car that was off the ground in the scan hovers. The phone preview can turn the car, switch to a **brick version**
