@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { plastic } from './bricks.js';
 
-// Toy-brick minifigures. Forward = +Z. Private family project.
+// Toy-brick minifigures. Forward = +Z. A family pack (packs.js) can add more riders.
 // Anatomy follows the real thing: studded head, short neck, trapezoid torso, bent arms
 // with C-clip hands, hip plate, two legs. Faces and torsos are printed canvas textures.
 
@@ -194,7 +194,7 @@ function skiBack(accent, yoke) {
 const SPIDEY = '#151518', WEB = '#c8102e', RED = '#f0203c';
 const DEFS = {
   jojo: {
-    name: 'Jojo', blurb: 'Miles Morales style, mask down. Main character.',
+    name: 'Jojo', blurb: 'Hero mask down. Main character.',
     skin: SPIDEY, shirt: SPIDEY, arm: SPIDEY, hand: '#d8142f', leg: SPIDEY,
     face: {
       mouth: 'none', brows: 'none', noEyes: true,
@@ -229,62 +229,6 @@ const DEFS = {
     },
     torso: (x) => { webLines(x, 50, 36, WEB); spider(x, 50, 36, 1, RED); },
     back: (x) => { webLines(x, 50, 36, WEB); spider(x, 50, 38, 1.25, RED); },
-  },
-  captain: {
-    name: 'Han Solo', blurb: 'Smirking smuggler pilot.',
-    skin: YELLOW, shirt: '#f3efe4', arm: '#f3efe4', hand: YELLOW, leg: '#1c2a4a', stripe: '#d01012',
-    face: { mouth: 'smirk', brows: 'cocky', browCol: '#4a2a12' },
-    torso: (x) => {
-      line(x, '#cfc8b6', 1.1, [[50, 20], [50, 74]]);
-      for (const s of [-1, 1]) line(x, '#cfc8b6', 1, [[50 + s * 7, 34], [50 + s * 4, 60]]);
-      poly(x, YELLOW, [[41, 0], [59, 0], [50, 23]], '#b9b2a0', 1.4);
-      for (const s of [-1, 1]) {
-        poly(x, '#1a1a1c', [[50 + s * 50, 0], [50 + s * 17, 0], [50 + s * 10, 74], [50 + s * 50, 74]]);
-        line(x, '#55555c', 1.2, [[50 + s * 17, 0], [50 + s * 10, 74]]);
-        poly(x, null, [[50 + s * 20, 34], [50 + s * 38, 34], [50 + s * 38, 46], [50 + s * 19, 46]], '#55555c', 1.2);
-      }
-      belt(x, '#5a3416', 74, 10, '#c9ced4');
-    },
-    back: (x) => { rect(x, '#1a1a1c', 0, 7, 100, 67); line(x, '#55555c', 1.2, [[50, 7], [50, 74]]); belt(x, '#5a3416', 74, 10); },
-    hat: 'hair', hairColor: '#5a3416',
-  },
-  sage: {
-    name: 'Yoda', blurb: 'Tiny, wise, very old.',
-    skin: '#8bbf5a', shirt: '#cdb48a', arm: '#cdb48a', hand: '#8bbf5a', leg: '#b89c6c', foot: '#8bbf5a', scale: 0.8,
-    face: {
-      mouth: 'wise', brows: 'kind', ink: '#22330f', eyes: { rx: 6, ry: 6.6, ey: -3, ex: 15, iris: '#5a4318' },
-      pre: (x) => { x.strokeStyle = '#5f8f38'; x.lineWidth = 1.3; for (const [y, w] of [[-29, 15], [-24.5, 19], [-20, 13]]) { x.beginPath(); x.moveTo(-w, y); x.quadraticCurveTo(0, y - 3, w, y); x.stroke(); } },
-      post: (x) => { x.strokeStyle = '#5f8f38'; x.lineWidth = 1.2; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(s * 9, 6); x.quadraticCurveTo(s * 15, 9, s * 21, 6); x.stroke(); x.beginPath(); x.moveTo(s * 24, -6); x.lineTo(s * 28, -8); x.moveTo(s * 24, -3); x.lineTo(s * 28, -2); x.stroke(); } },
-    },
-    torso: (x) => {
-      poly(x, '#eadfc2', [[36, 0], [64, 0], [50, 44]]);
-      poly(x, '#b89c6c', [[22, 0], [36, 0], [54, 62], [44, 62]], '#8a6f42', 1.3);
-      poly(x, '#b89c6c', [[78, 0], [64, 0], [47, 46], [53, 62], [58, 62]], '#8a6f42', 1.3);
-      belt(x, '#6b4a2a', 62, 9, '#d6c9a0');
-      for (const a of [30, 50, 70]) line(x, '#a88a5c', 1.2, [[a, 73], [a + (a - 50) * 0.1, 90]]);
-    },
-    back: (x) => { x.beginPath(); x.ellipse(50, 0, 34, 30, 0, 0, Math.PI); x.fillStyle = '#b89c6c'; x.fill(); x.strokeStyle = '#8a6f42'; x.lineWidth = 1.3; x.stroke(); belt(x, '#6b4a2a', 62, 9); },
-    hat: 'ears',
-  },
-  turtle: {
-    name: 'Donatello', blurb: 'Brainy ninja turtle with a purple mask.',
-    skin: '#43a047', shirt: '#43a047', arm: '#43a047', hand: '#43a047', leg: '#43a047', hip: '#6b3f22', pads: '#6b3f22',
-    face: {
-      mouth: 'turtle', brows: 'none', eyes: { rx: 2.9, ry: 3.6, ey: -7, white: [7, 6.2] },
-      pre: (x) => { rect(x, '#7b3fb0', -220, -17.5, 440, 21); rect(x, '#552a7e', -220, -17.5, 440, 1.4); rect(x, '#552a7e', -220, 2.1, 440, 1.4); },
-      post: (x) => { x.strokeStyle = '#552a7e'; x.lineWidth = 1.3; for (const s of [-1, 1]) { x.beginPath(); x.ellipse(s * 14, -7, 7, 6.2, 0, 0, TAU); x.stroke(); } },
-    },
-    torso: (x) => {
-      x.beginPath(); x.roundRect(17, 4, 66, 64, 14); x.fillStyle = '#e6cb78'; x.fill(); x.strokeStyle = '#8a6d2a'; x.lineWidth = 2; x.stroke();
-      line(x, '#8a6d2a', 1.5, [[50, 4], [50, 68]]);
-      for (const y of [25, 47]) { x.strokeStyle = '#8a6d2a'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(17, y); x.quadraticCurveTo(50, y + 4, 83, y); x.stroke(); }
-      poly(x, '#6b3f22', [[4, 0], [18, 0], [100, 56], [100, 68]], '#3d2312', 1.3);
-      belt(x, '#6b3f22', 69, 11);
-      x.beginPath(); x.arc(50, 74.5, 8.5, 0, TAU); x.fillStyle = '#e9e4d4'; x.fill(); x.strokeStyle = '#3d2312'; x.lineWidth = 1.5; x.stroke();
-      x.fillStyle = '#7b3fb0'; x.font = 'bold 13px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('D', 50.3, 75.3);
-    },
-    back: (x) => belt(x, '#6b3f22', 69, 11),
-    hat: 'bandana', shell: true,
   },
   dingo: {
     name: 'Dingo', blurb: 'Sly smirk.',
@@ -351,6 +295,18 @@ const DEFS = {
 };
 
 export const RIDERS = Object.entries(DEFS).map(([id, d]) => ({ id, name: d.name, blurb: d.blurb }));
+// riders from a pack; `after` puts them after that rider in the list
+export function addRiders(defs, after) {
+  let at = after ? RIDERS.findIndex((r) => r.id === after) + 1 : RIDERS.length;
+  if (at <= 0) at = RIDERS.length;
+  for (const [id, d] of Object.entries(defs)) {
+    DEFS[id] = d;
+    const i = RIDERS.findIndex((r) => r.id === id);
+    const r = { id, name: d.name, blurb: d.blurb };
+    if (i >= 0) RIDERS[i] = r; else RIDERS.splice(at++, 0, r);
+  }
+}
+export const RIDER_KIT = { YELLOW, INK, TAU, rect, poly, line, neck, belt, webLines, spider, skiJacket, skiBack };
 
 const m = (c) => plastic(new THREE.Color(c).getHex());
 const m2 = (c) => plastic(new THREE.Color(c).getHex(), { side: THREE.DoubleSide });

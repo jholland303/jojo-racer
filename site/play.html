@@ -68,12 +68,30 @@ button.mini{padding:6px 12px;min-height:36px;font-size:14px;box-shadow:2px 2px 0
 .cnav{display:grid;grid-template-columns:1fr 2fr;gap:12px;max-width:620px;width:100%;margin:0 auto}
 .upload.big{background:var(--yellow);font:400 30px Bangers,sans-serif;letter-spacing:.05em;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink)}
 #preview{display:grid;gap:10px;margin-top:10px}
+.openai{display:flex;gap:10px;margin:6px 0}.openai .upload{font-size:20px;padding:8px 18px;margin:0}
+.linkish{background:none;border:0;box-shadow:none;padding:2px 0;font:800 15px Nunito,sans-serif;text-decoration:underline;color:var(--ink)}
+#aiOutWrap summary{font-weight:800;color:#555;cursor:pointer;margin:8px 0}#aiOutWrap.solo summary{display:none}
+#chatLog{display:grid;gap:8px;max-height:52vh;overflow:auto;padding:4px 2px;margin-bottom:8px}
+.bub{padding:10px 14px;border-radius:16px;font-weight:700;max-width:88%;border:3px solid var(--ink);white-space:pre-wrap}
+.bub.ai{background:#eef4ff;justify-self:start;border-bottom-left-radius:4px}.bub.me{background:var(--yellow);justify-self:end;border-bottom-right-radius:4px}
+.bub img{display:block;width:100%;border-radius:10px;margin-top:6px}.bub.err{background:#ffe1e1;color:#a00000}.bub.wait{opacity:.6}
+.chatbar{display:flex;gap:8px;align-items:center}.chatbar input{flex:1;min-width:0;font:700 17px Nunito,sans-serif;padding:12px;border:3px solid var(--ink);border-radius:12px}
+.chatbar .photo{font-size:26px;padding:6px 10px;border:3px solid var(--ink);border-radius:12px;background:#fff;cursor:pointer}.chatbar .photo input{display:none}.chatbar .go{padding:12px 16px;font-size:18px}
 .aisteps{padding-left:22px;display:grid;gap:10px;font-weight:700}.aisteps .upload{font-size:22px;padding:8px 16px;margin:0 8px 4px 0}.aisteps .small{display:block}
 .savenote{background:#fff6d6;border-radius:10px;padding:8px 10px}
 button.beta{display:block;width:100%;margin:0 0 10px;padding:8px 12px;font:800 15px Nunito,sans-serif;background:#eef4ff;box-shadow:2px 2px 0 var(--ink)}button.beta small{background:var(--yellow);border-radius:6px;padding:1px 5px;font-size:11px}
 button.choice{display:grid;gap:6px;width:100%;text-align:left;margin:10px 0;padding:16px;background:var(--yellow)}
 button.choice b{font:400 28px Bangers,sans-serif;letter-spacing:.04em}button.choice span{font-weight:700;font-size:15px}
-details.adv{margin-top:14px}details.adv summary{font-weight:800;color:#555;cursor:pointer}details.adv .aisteps{padding-left:22px;display:grid;gap:10px;font-weight:700}.aisteps .upload{font-size:22px;padding:8px 16px;margin:0 8px 4px 0}.aisteps .small{display:block}
+details.adv{margin-top:14px}details.adv summary{font-weight:800;color:#555;cursor:pointer}details.adv .openai{display:flex;gap:10px;margin:6px 0}.openai .upload{font-size:20px;padding:8px 18px;margin:0}
+.linkish{background:none;border:0;box-shadow:none;padding:2px 0;font:800 15px Nunito,sans-serif;text-decoration:underline;color:var(--ink)}
+#aiOutWrap summary{font-weight:800;color:#555;cursor:pointer;margin:8px 0}#aiOutWrap.solo summary{display:none}
+#chatLog{display:grid;gap:8px;max-height:52vh;overflow:auto;padding:4px 2px;margin-bottom:8px}
+.bub{padding:10px 14px;border-radius:16px;font-weight:700;max-width:88%;border:3px solid var(--ink);white-space:pre-wrap}
+.bub.ai{background:#eef4ff;justify-self:start;border-bottom-left-radius:4px}.bub.me{background:var(--yellow);justify-self:end;border-bottom-right-radius:4px}
+.bub img{display:block;width:100%;border-radius:10px;margin-top:6px}.bub.err{background:#ffe1e1;color:#a00000}.bub.wait{opacity:.6}
+.chatbar{display:flex;gap:8px;align-items:center}.chatbar input{flex:1;min-width:0;font:700 17px Nunito,sans-serif;padding:12px;border:3px solid var(--ink);border-radius:12px}
+.chatbar .photo{font-size:26px;padding:6px 10px;border:3px solid var(--ink);border-radius:12px;background:#fff;cursor:pointer}.chatbar .photo input{display:none}.chatbar .go{padding:12px 16px;font-size:18px}
+.aisteps{padding-left:22px;display:grid;gap:10px;font-weight:700}.aisteps .upload{font-size:22px;padding:8px 16px;margin:0 8px 4px 0}.aisteps .small{display:block}
 .savenote{background:#fff6d6;border-radius:10px;padding:8px 10px}
 button.beta{display:block;width:100%;margin:0 0 10px;padding:8px 12px;font:800 15px Nunito,sans-serif;background:#eef4ff;box-shadow:2px 2px 0 var(--ink)}button.beta small{background:var(--yellow);border-radius:6px;padding:1px 5px;font-size:11px}
 button.choice{background:#fff}
@@ -109,6 +127,7 @@ button.upload{width:100%;border:3px solid var(--ink)}
 #overlay.side{right:50%;font-size:40px;padding:0 20px}
 #gas.green{background:#2bd15a}
 #gas.readybtn{background:var(--yellow);font:400 40px Bangers,sans-serif;animation:rblink .7s steps(1) infinite}
+#chatAdd.pulse{animation:rblink .8s infinite}
 @keyframes rblink{50%{background:#fff3a8;box-shadow:0 0 0 10px rgba(245,205,47,.55),0 6px 0 rgba(0,0,0,.3)}}
 .b.dim{opacity:.3;filter:grayscale(1);pointer-events:none}
 #brake{width:84px;height:84px;right:calc(min(44vh,170px) + 52px + env(safe-area-inset-right));bottom:18px;font-size:16px}
@@ -165,17 +184,29 @@ body.star #pad{animation:rainbow .6s linear infinite}
   <div class="cbar"><button id="coachX" class="mini">✕ Close</button><span id="stepNo"></span></div>
   <div class="steps">
     <article class="step" data-track="ai"><h2>Design it with AI</h2>
-      <ol class="aisteps">
-        <li><button class="upload" id="copyPrompt">📋 Copy the designer</button><span id="copyMsg" class="small"></span>
-          <span class="small"><a id="showPrompt" href="car-prompt.txt" target="_blank">Show it</a> if copying does not work.</span></li>
-        <li>Open <b>Claude</b> or <b>ChatGPT</b>, start a <b>new chat</b> and paste it.</li>
-        <li>Send <b>photos</b> of your brick car or <b>describe</b> your dream car. It shows you the car in 3D.</li>
-        <li>Say <b>done</b>, tap <b>Copy</b> on the car code, and paste it here:</li>
-      </ol>
-      <textarea id="code" rows="4" placeholder="Paste the car code here" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
-      <button class="upload big" id="addCode">Add my car!</button>
-      <label class="small filepick">or pick the car file<input type="file" id="codeFile" accept=".json,.txt,application/json,text/plain"></label>
-      <p id="codeMsg" class="err" hidden></p></article>
+      <div id="aiChat" hidden>
+        <div id="chatLog" aria-live="polite"><div class="bub ai">Hi! 🏁 Send me a photo of your brick car, or tell me about your dream car!</div></div>
+        <div class="chatbar">
+          <label class="photo" aria-label="Add a photo">📷<input type="file" id="chatPhoto" accept="image/*"></label>
+          <input id="chatText" placeholder="Tell me about your car…" autocomplete="off" enterkeyhint="send">
+          <button id="chatSend" class="go">Send</button>
+        </div>
+        <button class="upload big" id="chatAdd" hidden>Add my car!</button>
+        <button id="chatNew" class="linkish">Start a new car</button>
+      </div>
+      <details id="aiOutWrap"><summary>Use your own ChatGPT or Claude instead</summary>
+      <div id="aiOut">
+        <ol class="aisteps">
+          <li>Open a chat:<div class="openai"><button class="upload" id="openGpt">ChatGPT</button><button class="upload" id="openClaude">Claude</button></div>
+            <span class="small">It starts the car designer. If it doesn't, tap <b>Copy the designer</b> and paste it into the chat. <button id="copyPrompt" class="linkish">📋 Copy the designer</button> <span id="copyMsg"></span> <a id="showPrompt" href="car-prompt.txt" target="_blank">Show it</a></span></li>
+          <li>Send <b>photos</b> of your brick car or <b>describe</b> your dream car. It shows you the car in 3D.</li>
+          <li>Say <b>done</b>, tap <b>Copy</b> on the car code, and paste it here:</li>
+        </ol>
+        <textarea id="code" rows="4" placeholder="Paste the car code here" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+        <button class="upload big" id="addCode">Add my car!</button>
+        <label class="small filepick">or pick the car file<input type="file" id="codeFile" accept=".json,.txt,application/json,text/plain"></label>
+        <p id="codeMsg" class="err" hidden></p>
+      </div></details></article>
 
     <article class="step" data-track="scan"><button class="beta" id="goAI">🤖 New: design it with AI <small>BETA</small> ›</button><div class="pic">🧱🚗</div><h2>1. Build it</h2>
       <p>Build a car that fits on the <b>Jojo Racer mat</b>: bigger than the dark box, smaller than the light one.</p>

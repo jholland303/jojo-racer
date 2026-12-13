@@ -13,7 +13,7 @@ Build a brick car, scan it with an iPhone, race it in the browser. Phones are th
 
 Maps: **Spider City NYC** (night city, Brooklyn Bridge, Statue of Liberty, Empire State Building, rooftop gap jump), **South Padre Island** (underwater glass tunnel, sandcastle, pier jump), **Breckenridge** (Old Town Main Street, gondola, slopeside hotel, ski jump, ice lake, snow tunnel), **Chula Vista Ranch** (dirt roads, barn and pavilion you drive through, cows, deer, three German Shepherds, hay-bale jump).
 
-Riders: Jojo (main character), Han Solo, Yoda, Donatello, Dingo, Barry, No No, G, Quack Quack, Baby. Built-in cars: Lightning McQueen, Mater, Miles Mobile, Sunny Buggy, Bobcat, Black Denali, Padre Cart (stretch golf cart, flashing lights) and Millennium Falcon (hovers).
+Riders: Jojo (main character), Dingo, Barry, No No, G, Quack Quack, Baby. Built-in cars: Red Racer, Tow Truck, Sunny Buggy, Skid Steer, Big Black SUV and Padre Cart (stretch golf cart, flashing lights). More riders and cars can come from a *pack* (below).
 
 Mystery bricks: Turbo, Brick (drop behind you), Shield, **Rocket** (40% chance, chases the racer one place ahead) and **Star** (last place only: faster, see-through, can't be hit, spins out anyone it touches). Driving through a mystery brick while holding an item leaves it for someone else. The winner gets a trophy on the podium.
 
@@ -39,16 +39,34 @@ Open http://localhost:8765/?local for the TV page and http://localhost:8765/play
 - **GitHub Pages:** Settings › Pages › Source: **GitHub Actions**. The included workflow (`.github/workflows/pages.yml`) publishes `site/` on every push to `main`.
 - **Cloudflare Pages:** Workers & Pages › Create › Pages › Connect to Git › pick this repo › Build command: none › Output directory: `site`.
 
-## Saving cars (optional login)
-Logins are only needed to keep cars. A garage holds up to 20 custom cars (checked in the game and by the database). One grown-up account on the big-screen computer saves the whole family's garage
-(Supabase email + password). Logged out, cars made on that page are kept until the tab closes. On login, cars already on
-the computer move into the account. Logged in, every new car is saved to the account and loads on any computer.
-With `site/js/config.js` empty there are no logins and cars stay in that browser, as before.
+## Family accounts (optional)
+Logins are only needed to keep cars, get the family pack and use the built-in AI designer. Only people the owner adds
+(⚙️ Grown-ups on the big screen) count as family; anyone else can log in but nothing is saved. A garage holds up to 20
+custom cars (checked in the game and by the database). Logged out, cars made on that page are kept until the tab closes.
+On login, cars already on the computer move into the account. With `site/js/config.js` empty there are no logins and
+cars stay in that browser.
 
-Setup (once): create a free project at supabase.com, run `supabase/setup.sql` in its SQL Editor, set Authentication ›
-URL Configuration › Site URL to the game's address, and put the Project URL and anon (publishable) key in
-`site/js/config.js`. Both are public by design; row-level security keeps each account's cars private.
-Test without Supabase: add `&mockcloud` to the host URL (any email, password `racer123`), or run `node tests/login.js`.
+**Setup:** open `setup.html` on your copy of the site (for example `https://<you>.github.io/jojo-racer/setup.html`) and
+follow the 8 steps: a free Supabase project, `site/setup/setup.sql`, the `car-chat` function, an OpenAI API key saved as
+a Supabase secret, then the Project URL and publishable key in `site/js/config.js`. The URL and publishable key are
+public by design (row-level security does the guarding). The OpenAI key and the Supabase secret key never go in this repo
+or the browser. Test without Supabase: add `&mockcloud` to the host URL (any email, password `racer123`), or run
+`node tests/login.js`.
+
+## Packs (your own riders and cars)
+A pack is one `.js` file that adds riders and cars, or replaces built-in ones, without changing the game. Load it in
+⚙️ Grown-ups › *Load a pack file*; it stays on that computer, and the owner can share it with the family account so
+every family login gets it. Packs are code: only load ones you wrote or trust. Example: `tests/fixtures/test-pack.js`;
+the API is in `site/js/packs.js` (`addStyle`, `addCars`, `addRiders`, plus the car and rider kits). Keep packs with
+characters you don't own out of a public repo.
+
+## AI car designer: three ways
+- **Family (built in):** with family accounts set up and a family login on the big screen, kids chat with the designer
+  right on the phone (text and photos). It runs on the owner's OpenAI key through the `car-chat` function, with a
+  daily cap per account (`AI_DAILY_LIMIT`, default 80). Forks have it off until their owner sets up their own.
+- **Your own ChatGPT or Claude:** the phone's *Open ChatGPT* / *Open Claude* buttons start a chat in the grown-up's own
+  account with the designer prompt (also copied). Say **done**, copy the car code back and paste it on the phone.
+- **Copy and paste:** *Copy the designer* works with any chat AI.
 
 ## Make your own car
 On the phone tap **Make my own car**. Two ways:

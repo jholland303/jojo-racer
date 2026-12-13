@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jojo Racer setup: family logins and AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--yellow:#f5cd2f;--ink:#0d0a1f;--blue:#1f6fd1}
+body{margin:0;background:#eef4ff;color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 18px 80px}
+h1{font:400 52px Bangers,sans-serif;letter-spacing:.03em;margin:0}h2{font:400 30px Bangers,sans-serif;letter-spacing:.03em;margin:0 0 6px}
+.step{background:#fff;border:3px solid var(--ink);border-radius:18px;padding:16px 18px;margin:16px 0;box-shadow:6px 6px 0 var(--ink)}
+.step.done{opacity:.6}.step h2 .n{display:inline-block;width:38px;height:38px;border-radius:50%;background:var(--yellow);border:3px solid var(--ink);text-align:center;line-height:34px;margin-right:8px;font-size:24px}
+a.btn,button{display:inline-block;font:800 16px Nunito,sans-serif;border:3px solid var(--ink);border-radius:12px;padding:8px 14px;background:var(--yellow);color:var(--ink);text-decoration:none;box-shadow:3px 3px 0 var(--ink);cursor:pointer;margin:4px 6px 4px 0}
+a.btn.ghost{background:#fff}input{font:700 16px Nunito,sans-serif;padding:9px;border:3px solid var(--ink);border-radius:10px;width:min(360px,100%)}
+code{background:#eef1f5;border-radius:6px;padding:1px 6px;font-size:15px}.ok{color:#00843a;font-weight:800}.small{font-size:14px;color:#555}
+label.tick{display:block;margin-top:8px;font-weight:800;color:#555;cursor:pointer}
+</style></head>
+<body><main>
+<h1>Jojo Racer setup</h1>
+<p>This turns on <b>family logins</b> (saved cars, the family pack on every computer) and the <b>in-game AI car designer</b> on your OpenAI key. It takes about 15 minutes, and you do it once. Everything here is free except the AI, which uses your OpenAI credit (a few cents a car).</p>
+<p class="small">Without it the game still works: cars stay on the computer they were made on, and kids design cars in their grown-up's own ChatGPT or Claude.</p>
+
+<section class="step" id="s1"><h2><span class="n">1</span>Make a Supabase project</h2>
+<p>Sign up (Google works), then create a project called <code>jojo-racer</code>. Pick any strong database password (you will not need it here) and the region nearest you. Wait for it to finish setting up.</p>
+<a class="btn" href="https://supabase.com/dashboard/new" target="_blank">Open Supabase</a>
+<label class="tick"><input type="checkbox"> Done</label></section>
+
+<section class="step" id="s2"><h2><span class="n">2</span>Create the tables</h2>
+<p>Type the email you will log in with. You become the family <b>owner</b> (you add the others later).</p>
+<input type="email" id="email" placeholder="you@example.com">
+<p><button id="copySql">Copy the setup SQL</button> <span id="sqlMsg" class="small"></span></p>
+<p>Then open the SQL Editor, paste, and click <b>Run</b>. You should see "Success. No rows returned".</p>
+<a class="btn ghost" href="https://supabase.com/dashboard/project/_/sql/new" target="_blank">Open the SQL Editor</a>
+<label class="tick"><input type="checkbox"> Done</label></section>
+
+<section class="step" id="s3"><h2><span class="n">3</span>Point logins at the game</h2>
+<p>In <b>Authentication › URL Configuration</b>, set <b>Site URL</b> to the game's address and click Save. Sign-up emails then bring people back to the game.</p>
+<p><code id="site"></code> <button data-copy="site">Copy</button></p>
+<a class="btn ghost" href="https://supabase.com/dashboard/project/_/auth/url-configuration" target="_blank">Open URL Configuration</a>
+<label class="tick"><input type="checkbox"> Done</label></section>
+
+<section class="step" id="s4"><h2><span class="n">4</span>Get an OpenAI API key</h2>
+<p>This is separate from a ChatGPT subscription. Create a key named <code>jojo-racer</code> and copy it (it is shown once). Add a little credit under Billing ($5 lasts a long time).</p>
+<a class="btn" href="https://platform.openai.com/api-keys" target="_blank">Create a key</a> <a class="btn ghost" href="https://platform.openai.com/settings/organization/billing/overview" target="_blank">Billing</a>
+<p class="small">Tip: under Limits you can set a monthly budget so it can never cost more than you want.</p>
+<label class="tick"><input type="checkbox"> Done</label></section>
+
+<section class="step" id="s5"><h2><span class="n">5</span>Add the AI designer function</h2>
+<ol>
+<li>Open <b>Edge Functions</b>, click <b>Deploy a new function › Via Editor</b>.</li>
+<li>Name it exactly <code>car-chat</code>.</li>
+<li>Delete the sample code, paste this, and click <b>Deploy</b>: <button id="copyFn">Copy the function code</button> <span id="fnMsg" class="small"></span></li>
+</ol>
+<a class="btn ghost" href="https://supabase.com/dashboard/project/_/functions" target="_blank">Open Edge Functions</a>
+<label class="tick"><input type="checkbox"> Done</label></section>
+
+<section class="step" id="s6"><h2><span class="n">6</span>Give it the OpenAI key</h2>
+<p>In <b>Edge Functions › Secrets</b>, add a secret named <code>OPENAI_API_KEY</code> with your key from step 4 as the value. Save.</p>
+<p class="small">Optional secrets: <code>AI_DAILY_LIMIT</code> (messages per account per day, default 80), <code>OPENAI_MODEL</code> (default gpt-4.1-mini).</p>
+<a class="btn ghost" href="https://supabase.com/dashboard/project/_/functions/secrets" target="_blank">Open Secrets</a>
+<label class="tick"><input type="checkbox"> Done</label></section>
+
+<section class="step" id="s7"><h2><span class="n">7</span>Connect the game</h2>
+<p>In <b>Project Settings › API Keys</b> copy the <b>Project URL</b> and the <b>publishable</b> (or <b>anon</b>) key. Both are safe to share. <b>Never</b> copy the secret or service_role key.</p>
+<a class="btn ghost" href="https://supabase.com/dashboard/project/_/settings/api-keys" target="_blank">Open API Keys</a>
+<p>Send both to Claude in your chat, or put them in <code>site/js/config.js</code> if you run your own copy.</p>
+<label class="tick"><input type="checkbox"> Done</label></section>
+
+<section class="step" id="s8"><h2><span class="n">8</span>Log in and add the family</h2>
+<ol>
+<li>On the big-screen computer open the game, tap <b>👤 Log in to save cars › Create account</b> with the email from step 2, and confirm the email.</li>
+<li><b>⚙️ Grown-ups › Load family pack file</b>: pick <code>family-pack.js</code>, and say yes to sharing it with every family account.</li>
+<li><b>⚙️ Grown-ups › Family members</b>: add each family email. They create their own account with that email.</li>
+</ol>
+<label class="tick"><input type="checkbox"> Done</label></section>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const site = new URL('./', location.href).href;
+$('#site').textContent = site;
+$('#email').value = localStorage.getItem('jr-setup-email') || '';
+const copy = async (text, msg) => { try { await navigator.clipboard.writeText(text); msg.textContent = 'Copied ✓'; } catch { msg.textContent = 'Could not copy: select it by hand.'; } };
+// fetched up front so the copy happens right inside the tap (Safari needs that)
+const files = {};
+for (const f of ['setup/setup.sql', 'setup/car-chat.ts']) fetch(f, { cache: 'no-store' }).then((r) => r.text()).then((t) => { files[f] = t; });
+$('#copySql').onclick = () => {
+  const email = $('#email').value.trim().toLowerCase();
+  if (!/^\S+@\S+\.\S+$/.test(email)) { $('#sqlMsg').textContent = 'Type your email first.'; return; }
+  localStorage.setItem('jr-setup-email', email);
+  if (!files['setup/setup.sql']) { $('#sqlMsg').textContent = 'Still loading, tap again.'; return; }
+  const sql = files['setup/setup.sql'].replace("YOUR-EMAIL@example.com", email.replace(/'/g, "''"));
+  copy(sql, $('#sqlMsg'));
+};
+$('#copyFn').onclick = () => (files['setup/car-chat.ts'] ? copy(files['setup/car-chat.ts'], $('#fnMsg')) : ($('#fnMsg').textContent = 'Still loading, tap again.'));
+document.querySelectorAll('[data-copy]').forEach((b) => { b.onclick = () => copy($('#' + b.dataset.copy).textContent, b); });
+document.querySelectorAll('.step').forEach((st) => {
+  const cb = st.querySelector('.tick input'), k = 'jr-setup-' + st.id;
+  cb.checked = localStorage.getItem(k) === '1'; st.classList.toggle('done', cb.checked);
+  cb.onchange = () => { localStorage.setItem(k, cb.checked ? '1' : ''); st.classList.toggle('done', cb.checked); };
+});
+</script>
+</body></html>

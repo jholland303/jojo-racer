@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { hostRoom, newCode, isLocal, VERSION, scanKind, scanError } from './net.js';
 import { buildTrack, ROAD_W, CURB } from './track.js';
 import { MAPS, getMap } from './maps.js';
-import { Garage, CAR_LEN, renderThumb, MAX_CUSTOM, FULL_MSG } from './cars.js';
+import { Garage, CAR_LEN, renderThumb, recipeThumb, MAX_CUSTOM, FULL_MSG } from './cars.js';
+import { runPack, localPack } from './packs.js';
 import { cloud, initCloud } from './cloud.js';
 import { looksLikeRecipe } from './recipe.js';
 import { RIDERS, makeRider, makeTrophy } from './riders.js';
@@ -266,15 +267,12 @@ function onConn(conn) {
       case 'recipe': {
         // a car code from Claude/ChatGPT, pasted or picked as a file on the phone
         if (phase !== 'lobby') break;
-        const text = String(m.text || '').slice(0, 200000);
-        garage.addRecipe(text).then((car) => {
-          p.carId = car.id;
-          send(p, { t: 'up-done', carId: car.id, recipe: true, saved: garage.saving });
-          renderLobby(); sendState(p);
-          toast(`${car.name} is in the garage`);
-        }).catch((e) => { send(p, { t: 'recipe-err', msg: e.message || 'That car code did not work. Copy it again.' }); });
+        addRecipeFor(p, String(m.text || '').slice(0, 200000));
         break;
       }
+      case 'aichat': if (phase === 'lobby') aiTurn(p, m); break;
+      case 'aiadd': if (phase === 'lobby' && p.ai && p.ai.car) addRecipeFor(p, JSON.stringify(p.ai.car), true); break;
+      case 'aireset': p.ai = null; break;
       case 'car': {
         // the phone's preview after an upload: turn it, brick version, clean-up on/off (own scanned car only)
         const c = garage.get(m.carId);
@@ -335,6 +333,49 @@ function onConn(conn) {
   });
 }
 
+function addRecipeFor(p, text, fromAi) {
+  garage.addRecipe(text).then((car) => {
+    p.carId = car.id;
+    if (fromAi) p.ai = null;
+    send(p, { t: 'up-done', carId: car.id, recipe: true, saved: garage.saving });
+    renderLobby(); sendState(p);
+    toast(`${car.name} is in the garage`);
+  }).catch((e) => { send(p, { t: fromAi ? 'ai-reply' : 'recipe-err', msg: e.message || 'That car code did not work. Copy it again.', err: fromAi ? e.message : undefined }); });
+}
+
+// ---------- AI car designer: phones chat, this computer asks the family's AI (Supabase function car-chat) ----------
+const aiOn = () => cloud.enabled && cloud.member;
+async function aiTurn(p, m) {
+  if (!aiOn()) { send(p, { t: 'ai-reply', err: 'The AI designer needs a family login on the big screen.' }); return; }
+  const ai = p.ai = p.ai || { msgs: [], car: null, busy: false };
+  if (ai.busy) return;
+  const text = String(m.text || '').trim().slice(0, 600);
+  const image = typeof m.image === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(m.image) && m.image.length < 1.5e6 ? m.image : null;
+  if (!text && !image) return;
+  ai.msgs.push({ role: 'user', text, image });
+  ai.busy = true;
+  try {
+    for (let tries = 0; tries < 2; tries++) {
+      // only the newest two photos travel each time, to keep requests small
+      let imgs = 0;
+      const msgs = ai.msgs.slice(-24).reverse().map((x) => (x.image && ++imgs > 2 ? { ...x, image: null } : x)).reverse();
+      const r = await cloud.aiChat({ messages: msgs, car: ai.car });
+      let img = null, bad = null;
+      if (r.car) {
+        try { img = recipeThumb(JSON.stringify(r.car)); } catch (e) { bad = e.message; }
+      }
+      if (bad && tries === 0) { ai.msgs.push({ role: 'assistant', text: r.say || '' }, { role: 'user', text: `(Game: that car code did not build: ${bad} Fix it and send the whole car again.)` }); continue; }
+      if (r.car && !bad) ai.car = r.car;
+      ai.msgs.push({ role: 'assistant', text: r.say || '' });
+      send(p, { t: 'ai-reply', say: r.say || '', img, name: ai.car && ai.car.name, hasCar: !!ai.car, done: !!r.done });
+      break;
+    }
+  } catch (e) {
+    ai.msgs.pop();
+    send(p, { t: 'ai-reply', err: e.message || 'The AI designer is not answering. Try again.' });
+  } finally { ai.busy = false; }
+}
+
 function sendState(p) {
   if (!track) return;
   const r = racers.find((x) => x.player === p);
@@ -343,7 +384,7 @@ function sendState(p) {
     place: r ? r.place + 1 : 0, n: racers.length,
     lap: r ? clamp(Math.floor(r.dist / track.N) + 1, 1, laps) : 0,
     item: r && !(r.rollT > 0) ? r.item : null, roll: r ? r.rollT > 0 : false, cd: phase === 'countdown' ? Math.ceil(cd) : 0, ready: r ? !!r.ready : false, fin: r ? r.finished : false,
-    star: r ? r.starT > 0 : false, lready: !!p.lobbyReady,
+    star: r ? r.starT > 0 : false, lready: !!p.lobbyReady, ai: aiOn(),
   });
 }
 setInterval(() => players.forEach(sendState), 200);
@@ -1210,15 +1251,17 @@ function frame(now) {
 // ---------- optional login (only to save cars) ----------
 const lg = (id) => document.getElementById(id);
 function renderAcct() {
-  const on = cloud.enabled, u = cloud.user;
+  const on = cloud.enabled, u = cloud.user, fam = cloud.member;
   $('#acctBtn').hidden = !on;
-  $('#acctBtn').textContent = u ? '👤 Cars saved ✓' : '👤 Log in to save cars';
+  $('#acctBtn').textContent = fam ? '👤 Cars saved ✓' : u ? '👤 Not in the family yet' : '👤 Log in to save cars';
   $('#acct').hidden = !on;
-  $('#acct').className = u ? 'on' : '';
-  $('#acct').innerHTML = !on ? '' : u
+  $('#acct').className = fam ? 'on' : '';
+  $('#acct').innerHTML = !on ? '' : fam
     ? `<span>✅ Cars are saved to ${esc(u.email)}</span><button data-acct="out">Log out</button>`
+    : u ? `<span>⚠️ ${esc(u.email)} is not in the family yet, so cars are not saved. The owner adds it in ⚙️ Grown-ups.</span><button data-acct="out">Log out</button>`
     : `<span>⚠️ New cars disappear when you close this page.</span><button data-acct="in">👤 Log in to save them</button>`;
-  $('#saveTip').textContent = !on ? 'Cars are saved in this browser only.' : u ? 'Cars are saved to your account.' : 'Log in to keep the cars you make.';
+  $('#saveTip').textContent = !on ? 'Cars are saved in this browser only.' : fam ? 'Cars are saved to your account.' : 'Log in to keep the cars you make.';
+  if ($('#adults').open) renderAdults();
 }
 function lgMsg(text, err) { const m = lg('lgMsg'); m.textContent = text; m.className = err ? 'err' : ''; m.hidden = !text; }
 function openLogin(mode) {
@@ -1278,23 +1321,107 @@ cloud.onAuth(async (u) => {
   acctUser = id;
   if (u) {
     if (lg('login').open) lg('login').close();
-    toast('Logged in. Loading your cars…');
-    const r = await garage.loggedIn();
-    toast(`Logged in ✓ ${r.loaded ? `${r.loaded} saved car${r.loaded > 1 ? 's' : ''} loaded` : ''}${r.moved ? `${r.loaded ? ', ' : ''}${r.moved} car${r.moved > 1 ? 's' : ''} saved` : ''}`.trim());
+    await cloud.refreshRole(); renderAcct();
+    if (!cloud.member) toast(`Logged in, but ${u.email} is not in the family yet. The owner adds it in ⚙️ Grown-ups.`);
+    else {
+      toast('Logged in. Loading your cars…');
+      const r = await garage.loggedIn();
+      await loadPacks();
+      toast(`Logged in ✓ ${r.loaded ? `${r.loaded} saved car${r.loaded > 1 ? 's' : ''} loaded` : ''}${r.moved ? `${r.loaded ? ', ' : ''}${r.moved} car${r.moved > 1 ? 's' : ''} saved` : ''}`.trim());
+    }
   } else {
+    cloud.role = null;
     garage.loggedOut();
     toast('Logged out');
   }
+  renderAcct();
   // anyone driving a car that just left goes back to a built-in one
   for (const p of players) if (p.carId && !garage.get(p.carId)) p.carId = garage.cars[0].id;
   renderLobby(); broadcast({ t: 'cars', cars: carList() });
 });
+// ---------- family pack ----------
+let packInfo = null;
+async function loadPacks(startup) {
+  const sources = [];
+  const local = localPack.get();
+  if (local) sources.push(['this computer', local]);
+  if (cloud.member) { try { const c = await cloud.getPack(); if (c) sources.push(['the family account', c]); } catch (e) { console.warn('family pack', e); } }
+  for (const [where, code] of sources) {
+    try { const r = await runPack(code, garage); if (r) packInfo = { ...r, where }; } catch (e) { console.warn('pack from', where, e); toast(e.message); }
+  }
+  refreshRiders(startup);
+}
+function refreshRiders(startup) {
+  for (const r of RIDERS) if (!riderThumbs[r.id]) riderThumbs[r.id] = renderThumb(makeRider(r.id, 'standing'), { arrow: false, look: { pos: [1.3, 2.2, 3.9], at: [0, 1.45, 0] } });
+  for (const p of players) if (p.carId && !garage.get(p.carId)) p.carId = garage.cars[0].id;
+  if (startup) return;
+  broadcast({ t: 'riders', riders: riderList() });
+  broadcast({ t: 'cars', cars: carList() });
+  renderLobby();
+  if ($('#adults').open) renderAdults();
+}
+
+// ---------- grown-ups: account, family pack, family members, AI designer ----------
+let members = null;
+async function renderAdults() {
+  const on = cloud.enabled, u = cloud.user, owner = cloud.role === 'owner';
+  $('#adAcct').innerHTML = !on ? 'Logins are not set up yet. See the <a href="setup.html" target="_blank">setup guide</a>.'
+    : u ? `Logged in as <b>${esc(u.email)}</b> (${cloud.role === 'owner' ? 'owner' : cloud.role === 'family' ? 'family' : 'not in the family yet'}). <button data-ad="out">Log out</button>`
+    : 'Not logged in. <button data-ad="in">👤 Log in</button>';
+  $('#adPack').textContent = packInfo ? `${packInfo.name}: ${packInfo.cars} cars and ${packInfo.riders} riders, loaded from ${packInfo.where}.` : 'No family pack loaded. Family members get it when they log in, or pick the pack file below.';
+  $('#packShare').hidden = !(owner && localPack.get());
+  $('#packForget').hidden = !localPack.get();
+  $('#adFamily').hidden = !owner;
+  $('#adAi').innerHTML = !on ? 'Kids design cars in their grown-up\'s own ChatGPT or Claude (buttons on the phone). The in-game AI designer needs the family setup.'
+    : cloud.member ? '✅ On. Kids can design cars with AI right on their phones (Make my own car › Design it with AI). It uses the family AI key, with a daily limit per account.'
+    : 'Off on this computer: log in with a family account to turn it on. Without it, kids use their grown-up\'s own ChatGPT or Claude (buttons on the phone).';
+  if (owner) {
+    if (!members) { $('#memList').innerHTML = '<li>Loading…</li>'; try { members = await cloud.members(); } catch (e) { members = []; $('#memMsg').textContent = e.message; } }
+    $('#memList').innerHTML = members.map((m) => `<li><span>${esc(m.email)}</span> <small>${m.role}</small>${m.role === 'owner' ? '' : ` <button data-rm="${esc(m.email)}">Remove</button>`}</li>`).join('') || '<li>Nobody yet.</li>';
+  }
+}
+$('#adultsBtn').onclick = () => { members = null; renderAdults(); $('#adults').showModal(); };
+$('#closeAdults').onclick = () => $('#adults').close();
+$('#adults').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.ad === 'in') { $('#adults').close(); openLogin(); }
+  if (b.dataset.ad === 'out') { $('#adults').close(); logOut(); }
+  if (b.dataset.rm) {
+    if (!confirm(`Remove ${b.dataset.rm} from the family? Their saved cars stay in the account but they lose the family pack and the AI designer.`)) return;
+    try { await cloud.removeMember(b.dataset.rm); members = null; renderAdults(); } catch (err) { $('#memMsg').textContent = err.message; }
+  }
+});
+$('#memAdd').onclick = async () => {
+  const email = $('#memEmail').value.trim();
+  if (!/^\S+@\S+\.\S+$/.test(email)) { $('#memMsg').textContent = 'Type their email.'; return; }
+  try { await cloud.addMember(email); $('#memEmail').value = ''; $('#memMsg').textContent = `Added. ${email} can now create an account (Log in › Create account) with that email.`; members = null; renderAdults(); }
+  catch (err) { $('#memMsg').textContent = err.message; }
+};
+$('#packFile').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  const code = await f.text();
+  try {
+    const r = await runPack(code, garage);
+    localPack.set(code);
+    if (r) packInfo = { ...r, where: 'this computer' };
+    refreshRiders();
+    toast(r ? `${r.name} loaded: ${r.cars} cars, ${r.riders} riders` : 'That pack is already loaded');
+    if (cloud.role === 'owner' && confirm('Share this pack with every family account too?')) await sharePack();
+  } catch (err) { toast(err.message); }
+};
+async function sharePack() {
+  try { await cloud.setPack(localPack.get()); toast('Family pack shared with the family account ✓'); } catch (err) { toast('Could not share the pack: ' + err.message); }
+}
+$('#packShare').onclick = sharePack;
+$('#packForget').onclick = () => { localPack.clear(); toast('Removed from this computer. Reload to see the change.'); renderAdults(); };
+
 garage.onSaveError = () => toast('Could not save to the account just now. The car is kept on this page.');
 
 // expose for automated tests
 window.__br = {
   get phase() { return phase; }, allReady() { if (phase === 'ready') { racers.forEach((r) => { r.ready = true; }); allReady(); } }, get cd() { return cd; }, get T() { return T; }, get racers() { return racers; }, get track() { return track; }, get rockets() { return rockets; },
-  players, garage, cloud, riderThumbs, renderer, startRace, toLobby, loadMap, showResults, useItem, MAPS,
+  players, garage, cloud, riderThumbs, loadPacks, get packInfo() { return packInfo; }, renderer, startRace, toLobby, loadMap, showResults, useItem, MAPS,
 };
 
 (async () => {
@@ -1303,7 +1430,7 @@ window.__br = {
   await garage.init();
   acctUser = cloud.user && cloud.user.id;
   renderAcct();
-  for (const r of RIDERS) riderThumbs[r.id] = renderThumb(makeRider(r.id, 'standing'), { arrow: false, look: { pos: [1.3, 2.2, 3.9], at: [0, 1.45, 0] } });
+  await loadPacks(true);
   loadMap(mapId);
   $('#loading').hidden = true;
   show('lobby');

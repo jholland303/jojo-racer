@@ -91,10 +91,11 @@ function onMsg(m) {
     case 'cars': cars = m.cars || []; drawCars(); if (pv) paintPreview(); break;
     case 'riders': riders = m.riders || []; drawRiders(); break;
     case 'warn': $('#warn').hidden = false; navigator.vibrate?.([80, 60, 80]); clearTimeout(warnT); warnT = setTimeout(() => { $('#warn').hidden = true; }, 2500); break;
-    case 'state': state = m; applyState(); break;
+    case 'state': state = m; applyState(); paintAi(!!m.ai); break;
     case 'buzz': flash(); break;
-    case 'up-done': upDone('Your car is in the garage!'); showPreview(m); break;
+    case 'up-done': upDone('Your car is in the garage!'); if (m.recipe && !$('#chatAdd').hidden) { $('#chatNew').click(); } showPreview(m); break;
     case 'car-ok': showPreview(m); break;
+    case 'ai-reply': aiReply(m); break;
     case 'recipe-err': $('#codeMsg').textContent = m.msg; $('#codeMsg').hidden = false; $('#addCode').textContent = 'Add my car!'; break;
     case 'up-err': upDone(m.msg || 'Upload failed.'); break;
   }
@@ -302,14 +303,81 @@ go('scan');
 // the designer prompt for Claude / ChatGPT
 let promptText = null;
 fetch('car-prompt.txt').then((r) => r.text()).then((t) => { promptText = t; }).catch(() => {});
+// open ChatGPT or Claude with a one-line starter that points it at the designer (and copy the full designer too)
+const starter = () => `Read ${new URL('car-prompt.txt', location.href).href} and follow its instructions exactly to help me design a toy brick car for Jojo Racer. If you cannot open that link, tell me to paste the designer.`;
+function openChat(url) {
+  if (promptText && navigator.clipboard) navigator.clipboard.writeText(promptText).then(() => { $('#copyMsg').textContent = '(designer copied ✓)'; }, () => {});
+  window.open(url + encodeURIComponent(starter()), '_blank');
+}
+$('#openGpt').onclick = () => openChat('https://chatgpt.com/?q=');
+$('#openClaude').onclick = () => openChat('https://claude.ai/new?q=');
 $('#copyPrompt').onclick = async () => {
   try {
     if (!promptText) promptText = await (await fetch('car-prompt.txt')).text();
     await navigator.clipboard.writeText(promptText);
-    $('#copyMsg').textContent = 'Copied! ✅ Now paste it into a new chat.';
-    $('#copyPrompt').textContent = 'Copied ✓';
+    $('#copyMsg').textContent = 'Copied ✓ Paste it into a new chat.';
   } catch { $('#copyMsg').textContent = 'Could not copy. Tap "Show it", then select all and copy.'; }
 };
+// ---------- in-game AI designer (family): the big screen asks the AI ----------
+let aiBusy = false, aiOnNow = null;
+function paintAi(on) {
+  if (on === aiOnNow) return;
+  aiOnNow = on;
+  $('#aiChat').hidden = !on;
+  $('#aiOutWrap').classList.toggle('solo', !on);
+  $('#aiOutWrap').open = !on;
+}
+paintAi(false);
+function bubble(cls, text, img) {
+  const b = document.createElement('div'); b.className = 'bub ' + cls; b.textContent = text;
+  if (img) { const i = new Image(); i.src = img; i.alt = 'Your car'; b.append(i); }
+  $('#chatLog').append(b); b.scrollIntoView({ block: 'end', behavior: 'smooth' });
+  return b;
+}
+let waitB = null;
+function chatSend(text, image) {
+  if (aiBusy || !conn || (!text && !image)) return;
+  bubble('me', text || '📷', image);
+  conn.send({ t: 'aichat', text, image });
+  aiBusy = true; $('#chatSend').disabled = true;
+  waitB = bubble('ai wait', 'Thinking… 🤔');
+}
+$('#chatSend').onclick = () => { const t = $('#chatText').value.trim(); if (!t) return; $('#chatText').value = ''; chatSend(t); };
+$('#chatText').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#chatSend').click(); } });
+$('#chatPhoto').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try { chatSend($('#chatText').value.trim(), await shrinkPhoto(f)); $('#chatText').value = ''; } catch { bubble('ai err', 'I could not open that photo. Try another one.'); }
+};
+function shrinkPhoto(file) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 1024 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      res(c.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('bad image')); };
+    img.src = url;
+  });
+}
+function aiReply(m) {
+  aiBusy = false; $('#chatSend').disabled = false;
+  if (waitB) { waitB.remove(); waitB = null; }
+  if (m.err) { bubble('ai err', m.err); $('#chatAdd').textContent = 'Add my car!'; return; }
+  bubble('ai', m.say || '', m.img);
+  $('#chatAdd').hidden = !m.hasCar;
+  $('#chatAdd').textContent = m.name ? `Add ${m.name}!` : 'Add my car!';
+  $('#chatAdd').classList.toggle('pulse', !!m.done);
+}
+$('#chatAdd').onclick = () => { if (conn) { conn.send({ t: 'aiadd' }); $('#chatAdd').textContent = 'Building…'; } };
+$('#chatNew').onclick = () => {
+  if (conn) conn.send({ t: 'aireset' });
+  $('#chatLog').replaceChildren(); bubble('ai', 'New car! 🏁 Send me a photo of your brick car, or tell me about your dream car!');
+  $('#chatAdd').hidden = true; aiBusy = false; $('#chatSend').disabled = false;
+};
+
 function sendCode(text) {
   $('#codeMsg').hidden = true;
   if (!/"bricks"/.test(text)) { $('#codeMsg').textContent = 'That is not a car code yet. In the chat, type done and copy the code it gives you.'; $('#codeMsg').hidden = false; return; }

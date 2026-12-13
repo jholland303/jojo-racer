@@ -82,7 +82,7 @@ GLB → GLTFLoader (Draco + Meshopt supported) → rotate by `frontYaw` → scal
 
 ## 6. Art rules
 
-Toy-brick world, original. Studded baseplate, stacked walls in red/yellow/blue/white/green, glossy plastic (roughness 0.32). Private family build: the owner chose to use the real character names (Han Solo, Yoda, Ninja Turtle, Lightning McQueen, Mater, Miles Morales style). Keep it non-commercial and private; do not publish it as a product.
+Toy-brick world, original. Studded baseplate, stacked walls in red/yellow/blue/white/green, glossy plastic (roughness 0.32). The public game uses only original riders and generic cars. Characters and vehicles the owner does not hold rights to live in a private family pack outside the repo, loaded per computer or shared through the family account.
 
 ## 7. Backlog (in order)
 

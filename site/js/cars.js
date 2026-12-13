@@ -177,94 +177,16 @@ function print(key, w, h, draw, opt = {}) {
 }
 const FONT = '"Arial Black", "Helvetica Neue", Arial, sans-serif';
 function rr(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
-// Windshield with cartoon eyes; lids take the body colour.
-const eyesPrint = (iris, lid, look = 0) => print(`eyes${iris}${lid}`, 512, 240, (x, w, h) => {
-  x.fillStyle = '#1b1b1b'; rr(x, 0, 0, w, h, 34); x.fill();
-  const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#f7fbff'); g.addColorStop(1, '#d5e9f8');
-  x.fillStyle = g; rr(x, 12, 12, w - 24, h - 24, 26); x.fill();
-  x.save(); rr(x, 12, 12, w - 24, h - 24, 26); x.clip();
-  for (const cx of [150, 362]) {
-    x.fillStyle = iris; x.beginPath(); x.arc(cx + look, 138, 62, 0, 7); x.fill();
-    x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 6; x.beginPath(); x.arc(cx + look, 138, 59, 0, 7); x.stroke();
-    x.fillStyle = '#111'; x.beginPath(); x.arc(cx + look, 138, 30, 0, 7); x.fill();
-    x.fillStyle = '#fff'; x.beginPath(); x.arc(cx + look + 20, 116, 13, 0, 7); x.fill();
-  }
-  x.fillStyle = lid; x.beginPath(); x.moveTo(0, 0); x.lineTo(w, 0); x.lineTo(w, 70); x.quadraticCurveTo(w * 0.75, 48, w / 2, 78); x.quadraticCurveTo(w * 0.25, 48, 0, 70); x.closePath(); x.fill();
-  x.strokeStyle = 'rgba(0,0,0,.45)'; x.lineWidth = 5; x.beginPath(); x.moveTo(0, 70); x.quadraticCurveTo(w * 0.25, 48, w / 2, 78); x.quadraticCurveTo(w * 0.75, 48, w, 70); x.stroke();
-  x.restore();
-}, { solid: true });
-// Lightning bolt and 95. dir = 1 when the front of the car is on the right of the print.
-const boltPrint = (dir) => print('bolt' + dir, 512, 200, (x, w, h) => {
-  x.save(); if (dir < 0) { x.translate(w, 0); x.scale(-1, 1); }
-  x.lineJoin = 'round';
-  const bolt = () => { x.beginPath(); x.moveTo(504, 22); x.lineTo(236, 62); x.lineTo(268, 98); x.lineTo(8, 168); x.lineTo(250, 150); x.lineTo(222, 116); x.closePath(); };
-  x.strokeStyle = '#7a1200'; x.lineWidth = 16; bolt(); x.stroke();
-  const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#ff7a00'); g.addColorStop(0.55, '#ffc400'); g.addColorStop(1, '#fff06a');
-  x.fillStyle = g; bolt(); x.fill();
-  x.restore();
-  x.font = `italic 900 118px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
-  const tx = dir > 0 ? 150 : w - 150;
-  x.strokeStyle = '#7a1200'; x.lineWidth = 20; x.strokeText('95', tx, 108);
-  x.strokeStyle = '#fff'; x.lineWidth = 9; x.strokeText('95', tx, 108);
-  x.fillStyle = '#ffb300'; x.fillText('95', tx, 108);
-});
-const smilePrint = () => print('smile', 512, 128, (x, w, h) => {
-  x.fillStyle = '#16090a'; x.beginPath(); x.moveTo(40, 30); x.quadraticCurveTo(w / 2, 62, w - 40, 30); x.quadraticCurveTo(w - 70, 122, w / 2, 122); x.quadraticCurveTo(70, 122, 40, 30); x.fill();
-  x.fillStyle = '#f4f4f4'; x.beginPath(); x.moveTo(70, 40); x.quadraticCurveTo(w / 2, 68, w - 70, 40); x.lineTo(w - 82, 66); x.quadraticCurveTo(w / 2, 94, 82, 66); x.closePath(); x.fill();
-  x.fillStyle = '#e2586a'; x.beginPath(); x.ellipse(w / 2, 112, 90, 20, 0, 0, 7); x.fill();
-});
-const materMouth = () => print('mmouth', 512, 200, (x, w, h) => {
-  x.fillStyle = '#2a1509'; x.beginPath(); x.moveTo(30, 40); x.quadraticCurveTo(w / 2, 10, w - 30, 40); x.quadraticCurveTo(w - 60, 190, w / 2, 190); x.quadraticCurveTo(60, 190, 30, 40); x.fill();
-  x.fillStyle = '#c66a72'; x.beginPath(); x.ellipse(w / 2, 168, 120, 26, 0, 0, 7); x.fill();
-});
 function blotches(x, w, h, colors, n, seed, rad = 26) {
   let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < n; i++) { x.fillStyle = colors[i % colors.length]; x.beginPath(); x.ellipse(rnd() * w, rnd() * h, 6 + rnd() * rad, 5 + rnd() * rad * 0.6, rnd() * 3, 0, 7); x.fill(); }
 }
-const materDoor = (dir) => print('mdoor' + dir, 384, 256, (x, w, h) => {
-  x.fillStyle = '#5fa39c'; rr(x, 14, 12, w - 28, h - 24, 22); x.fill();
-  x.save(); rr(x, 14, 12, w - 28, h - 24, 22); x.clip();
-  blotches(x, w, h, ['#6f3a1d', '#8a4b2a', '#7d4424', 'rgba(111,58,29,.7)'], 34, dir > 0 ? 7 : 91);
-  x.fillStyle = '#5fa39c'; x.globalAlpha = 0.85; x.beginPath(); x.ellipse(w / 2, h / 2, 132, 72, 0, 0, 7); x.fill(); x.globalAlpha = 1;
-  x.fillStyle = '#f3ead2'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = `900 78px ${FONT}`; x.fillText('TOW', w / 2, h / 2 - 22);
-  x.font = `700 30px ${FONT}`; x.fillText('& SALVAGE', w / 2, h / 2 + 44);
-  blotches(x, w, h, ['rgba(111,58,29,.8)', 'rgba(138,75,42,.8)'], 16, dir > 0 ? 33 : 57, 12);
-  x.restore();
-  x.strokeStyle = 'rgba(60,30,12,.7)'; x.lineWidth = 5; rr(x, 14, 12, w - 28, h - 24, 22); x.stroke();
-});
 const rustPrint = (seed, w2, h2) => print(`rust${seed}`, w2, h2, (x, w, h) => {
   blotches(x, w, h, ['rgba(95,163,156,.9)', 'rgba(95,163,156,.75)', 'rgba(110,56,28,.9)', 'rgba(160,96,52,.8)'], 16, seed, 30);
   x.globalCompositeOperation = 'destination-in';
   const g = x.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.25, w / 2, h / 2, Math.max(w, h) * 0.52); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)');
   x.fillStyle = g; x.fillRect(0, 0, w, h);
 });
-function spiderMark(x, cx, cy, s, color) {
-  x.save(); x.translate(cx, cy); x.scale(s, s); x.fillStyle = color; x.strokeStyle = color; x.lineCap = 'round'; x.lineJoin = 'round'; x.lineWidth = 7;
-  x.beginPath(); x.ellipse(0, 20, 15, 30, 0, 0, 7); x.fill();
-  x.beginPath(); x.ellipse(0, -18, 12, 15, 0, 0, 7); x.fill();
-  for (const sx of [-1, 1]) {
-    for (const [y0, mx, my, ex, ey] of [[-12, 34, -34, 44, -72], [-4, 48, -18, 70, -40], [8, 46, 26, 68, 50], [18, 32, 44, 42, 84]]) {
-      x.beginPath(); x.moveTo(sx * 8, y0); x.lineTo(sx * mx, my); x.lineTo(sx * ex, ey); x.stroke();
-    }
-  }
-  x.restore();
-}
-const webHood = () => print('webhood', 512, 320, (x, w, h) => {
-  x.lineCap = 'round';
-  drawWeb(x, w / 2, h + 10, 190, '#e4002b', 9);
-  x.clearRect(w / 2 - 78, 96, 156, 190);
-  spiderMark(x, w / 2, 190, 1.25, '#ff1238');
-});
-const webSide = (dir) => print('webside' + dir, 512, 200, (x, w, h) => {
-  x.save(); if (dir < 0) { x.translate(w, 0); x.scale(-1, 1); }
-  drawWeb(x, w + 10, -10, 150, '#e4002b', 8);
-  x.strokeStyle = '#e4002b'; x.lineWidth = 9; x.lineCap = 'round';
-  x.beginPath(); x.moveTo(20, 172); x.lineTo(300, 172); x.lineTo(350, 140); x.stroke();
-  spiderMark(x, 150, 92, 0.78, '#ff1238');
-  x.restore();
-});
-const spiderBack = () => print('spiderback', 256, 256, (x, w, h) => { spiderMark(x, w / 2, h / 2 + 6, 1.35, '#ff1238'); });
 const sunPrint = () => print('sun', 256, 256, (x, w, h) => {
   x.translate(w / 2, h / 2);
   x.fillStyle = '#fe8a18';
@@ -288,62 +210,30 @@ const meshPrint = () => print('mesh', 256, 256, (x, w, h) => {
   for (let i = 0; i <= 6; i++) { const t = i * w / 6; x.beginPath(); x.moveTo(t, 0); x.lineTo(t, h); x.stroke(); x.beginPath(); x.moveTo(0, t); x.lineTo(w, t); x.stroke(); }
   x.lineWidth = 16; x.strokeRect(0, 0, w, h);
 }, { cut: true });
-function bobcatWord(x, cx, cy, px, fill, stroke) {
-  x.font = `italic 900 ${px}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
-  if (stroke) { x.strokeStyle = stroke; x.lineWidth = px * 0.14; x.strokeText('BOBCAT', cx, cy); }
-  x.fillStyle = fill; x.fillText('BOBCAT', cx, cy);
-}
-const bobcatArm = () => print('bcarm', 512, 80, (x, w, h) => { bobcatWord(x, w / 2, h / 2 + 2, 62, '#f4f4f4'); });
-const bobcatRear = () => print('bcrear', 512, 320, (x, w, h) => {
-  x.fillStyle = '#f4f4f4'; x.fillRect(0, 0, w, h);
-  x.fillStyle = '#1b1b1b'; rr(x, 56, 22, w - 112, 120, 14); x.fill();
-  x.fillStyle = '#3a3d42'; for (let i = 0; i < 6; i++) x.fillRect(70, 34 + i * 18, w - 140, 9);
-  x.fillStyle = '#e8401c'; x.beginPath(); x.moveTo(0, 168); x.lineTo(w, 168); x.lineTo(w, 196); x.lineTo(0, 196); x.fill();
-  x.fillStyle = '#1b1b1b'; x.fillRect(0, 196, w, 8);
-  bobcatWord(x, w / 2, 256, 78, '#e8401c', '#1b1b1b');
+// Plain tinted windscreen (public cars); the family pack prints faces over it instead.
+const glassPrint = () => print('glass', 256, 128, (x, w, h) => {
+  const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#9fc8ea'); g.addColorStop(1, '#2c4a66');
+  x.fillStyle = '#1b1b1b'; rr(x, 0, 0, w, h, 18); x.fill(); x.fillStyle = g; rr(x, 8, 8, w - 16, h - 16, 12); x.fill();
+  x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 8; x.beginPath(); x.moveTo(40, h - 30); x.lineTo(90, 26); x.stroke();
 }, { solid: true });
-const bobcatSide = (dir) => print('bcside' + dir, 512, 128, (x, w, h) => {
-  x.fillStyle = '#e8401c'; x.fillRect(0, 8, w, 22); x.fillStyle = '#1b1b1b'; x.fillRect(0, 30, w, 7);
-  bobcatWord(x, w / 2, 84, 62, '#1b1b1b');
-});
-const denaliGrille = () => print('dgrille', 512, 256, (x, w, h) => {
+const suvGrille = () => print('sgrille', 512, 256, (x, w, h) => {
   const chrome = x.createLinearGradient(0, 0, 0, h); chrome.addColorStop(0, '#ffffff'); chrome.addColorStop(0.45, '#c9ced6'); chrome.addColorStop(0.55, '#8e949e'); chrome.addColorStop(1, '#eef1f5');
   x.fillStyle = chrome; rr(x, 2, 2, w - 4, h - 4, 30); x.fill();
   x.fillStyle = '#0a0b0d'; rr(x, 20, 20, w - 40, h - 40, 18); x.fill();
-  x.save(); rr(x, 20, 20, w - 40, h - 40, 18); x.clip();
-  x.strokeStyle = '#d9dde3'; x.lineWidth = 5;
-  for (let i = -8; i < 20; i++) { x.beginPath(); x.moveTo(i * 34, 0); x.lineTo(i * 34 + h * 0.6, h); x.stroke(); x.beginPath(); x.moveTo(i * 34 + h * 0.6, 0); x.lineTo(i * 34, h); x.stroke(); }
-  x.restore();
-  x.fillStyle = chrome; rr(x, 86, 86, w - 172, 84, 12); x.fill();
-  x.fillStyle = '#0a0b0d'; rr(x, 94, 94, w - 188, 68, 8); x.fill();
-  x.font = `900 58px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#f1f3f6'; x.fillText('DENALI', w / 2, 131);
+  x.strokeStyle = '#9aa0a8'; x.lineWidth = 6; for (let y = 44; y < h - 30; y += 26) { x.beginPath(); x.moveTo(30, y); x.lineTo(w - 30, y); x.stroke(); }
 }, { solid: true });
-const denaliRear = () => print('drear', 512, 200, (x, w, h) => {
+const suvRear = () => print('srear', 512, 200, (x, w, h) => {
   const chrome = x.createLinearGradient(0, 0, 0, 84); chrome.addColorStop(0, '#ffffff'); chrome.addColorStop(0.5, '#b9bec7'); chrome.addColorStop(1, '#eef1f5');
   x.fillStyle = chrome; rr(x, 4, 4, w - 8, 80, 14); x.fill();
-  x.font = `900 60px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#0c0c0e'; x.fillText('DENALI', w / 2, 47);
   x.fillStyle = '#f4f4f4'; rr(x, 166, 108, 180, 84, 10); x.fill();
   x.strokeStyle = '#0c0c0e'; x.lineWidth = 5; rr(x, 170, 112, 172, 76, 8); x.stroke();
-  x.font = `900 46px ${FONT}`; x.fillStyle = '#0055bf'; x.fillText('JOJO', w / 2, 152);
-});
-const denaliBadge = () => print('dbadge', 256, 64, (x, w, h) => {
-  x.font = `900 44px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#e6e9ee'; x.fillText('DENALI', w / 2, h / 2 + 2);
+  x.font = `900 46px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#0055bf'; x.fillText('JOJO', w / 2, 152);
 });
 
 // ---- shared finishes
 const padreSign = () => print('padre', 512, 96, (x, w, h) => {
   x.fillStyle = '#1f6fd1'; rr(x, 4, 4, w - 8, h - 8, 18); x.fill();
   x.font = `900 62px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillText('PADRE ☀', w / 2, h / 2 + 3);
-}, { solid: true });
-const falconTop = () => print('falcontop', 512, 512, (x, w, h) => {
-  const c = w / 2;
-  x.fillStyle = '#c9ccd0'; x.fillRect(0, 0, w, h);
-  x.strokeStyle = 'rgba(60,64,70,.55)'; x.lineWidth = 5;
-  for (const r of [70, 150, 235]) { x.beginPath(); x.arc(c, c, r, 0, TAU); x.stroke(); }
-  for (let i = 0; i < 16; i++) { const a = i * TAU / 16; x.beginPath(); x.moveTo(c + Math.cos(a) * 70, c + Math.sin(a) * 70); x.lineTo(c + Math.cos(a) * 250, c + Math.sin(a) * 250); x.stroke(); }
-  x.fillStyle = 'rgba(70,74,80,.55)';
-  for (const [a, r, s] of [[0.4, 190, 46], [1.3, 110, 34], [2.2, 200, 52], [3.5, 120, 40], [4.4, 195, 44], [5.3, 170, 36], [5.9, 105, 28], [2.9, 215, 30]]) x.fillRect(c + Math.cos(a) * r - s / 2, c + Math.sin(a) * r - s / 2, s, s * 0.7);
-  x.fillStyle = 'rgba(180,70,40,.5)'; x.fillRect(c + 120, c - 40, 60, 26); x.fillRect(c - 190, c + 60, 44, 22);
 }, { solid: true });
 const DARK = () => plastic(0x23262b, { roughness: 0.6 });
 const CHROME = () => plastic(0xe8ebf0, { roughness: 0.14, metalness: 0.3 });
@@ -353,66 +243,60 @@ const LED = () => plastic(0xffffff, { emissive: 0xdfefff, emissiveIntensity: 0.9
 const TAIL = () => plastic(0xff3030, { emissive: 0xff0000, emissiveIntensity: 0.7 });
 const mkWheel = (r, w, rim, opt) => () => { const wh = wheel(r, w, rim, opt); wh.userData.r = r; return wh; };
 
+// Public built-ins. A family pack (see packs.js) can add more and replace these by id.
 const BUILTINS = [
-  { id: 'b-lightning', name: 'Lightning McQueen', color: COLORS.red, style: 'stock', stats: { speed: 1.05, turn: 0.97 } },
-  { id: 'b-tow', name: 'Mater', color: 0x8a4b2a, style: 'tow', stats: { speed: 0.96, turn: 1.05 } },
-  { id: 'b-spider', name: 'Miles Mobile', color: 0x151515, style: 'spider', stats: { speed: 1.02, turn: 1.0 } },
+  { id: 'b-racer', name: 'Red Racer', color: COLORS.red, style: 'stock', stats: { speed: 1.05, turn: 0.97 } },
+  { id: 'b-towtruck', name: 'Tow Truck', color: 0x8a4b2a, style: 'tow', stats: { speed: 0.96, turn: 1.05 } },
   { id: 'b-buggy', name: 'Sunny Buggy', color: COLORS.yellow, style: 'buggy', stats: { speed: 1.0, turn: 1.01 } },
-  { id: 'b-box', name: 'Bobcat', color: COLORS.white, style: 'bobcat', stats: { speed: 0.95, turn: 1.06 } },
-  { id: 'b-machine', name: 'Black Denali', color: 0x0d0d10, style: 'denali', stats: { speed: 1.03, turn: 0.97 } },
+  { id: 'b-skid', name: 'Skid Steer', color: COLORS.white, style: 'skid', stats: { speed: 0.95, turn: 1.06 } },
+  { id: 'b-suv', name: 'Big Black SUV', color: 0x0d0d10, style: 'suv', stats: { speed: 1.03, turn: 0.97 } },
   { id: 'b-padre', name: 'Padre Cart', color: 0x1f6fd1, style: 'padre', stats: { speed: 0.97, turn: 1.04 } },
-  { id: 'b-falcon', name: 'Millennium Falcon', color: 0xc9ccd0, style: 'falcon', stats: { speed: 1.05, turn: 0.96 } },
 ];
 
 const STYLES = {
-  // Red race car: windshield eyes, grin, bolt and 95 on the doors, ducktail wing. Rider pops out of the roof.
-  stock(K, color) {
+  // Red race car with a ducktail wing. Rider pops out of the roof. (opt.face: the family pack prints a face instead of glass)
+  stock(K, color, opt = {}) {
     const red = plastic(color, { roughness: 0.24 }), r = 0.5, Z = 1.38, X = 1.17;
     K.prism(red, [[-2.14, 0.3], [2.1, 0.3], [2.2, 0.4], [2.2, 0.64], [2.1, 0.82], [1.85, 0.95], [1.4, 1.03], [0.8, 1.05], [-1.6, 1.05], [-2.0, 1.1], [-2.2, 1.2], [-2.2, 0.45]], 1.92);
     for (const s of [-1, 1]) {
       K.prism(red, [...underside(-2.1, 2.08, 0.3, [[-Z, r, 0.6], [Z, r, 0.6]]), [2.17, 0.45], [2.15, 0.7], [1.98, 0.98], [1.65, 1.17], [1.3, 1.22], [0.9, 1.14], [0.4, 0.98], [-0.4, 0.98], [-0.85, 1.1], [-1.25, 1.24], [-1.8, 1.24], [-2.12, 1.12], [-2.18, 0.6]], 0.5, s * X);
       K.box(red, 0.26, 0.5, 1.12, s * 0.75, 1.31, -0.45);                             // roof rails
       K.box(GLASS(), 0.03, 0.3, 0.8, s * 0.885, 1.33, -0.45);                          // side windows
-      K.side(boltPrint(s), 1.46, 0.57, s, X + 0.25, 0.63, 0);
       K.put(ball(0.2), LAMP(), s * 0.62, 0.9, 1.94, 0.45, 0, 0, [1.15, 0.3, 0.8]);     // headlight stickers
       K.box(TAIL(), 0.5, 0.14, 0.04, s * 0.58, 0.92, -2.2);
       K.box(red, 0.12, 0.34, 0.26, s * 0.72, 1.3, -2.0);                               // wing posts
       K.beam(CHROME(), [s * 0.55, 0.42, -2.1], [s * 0.55, 0.42, -2.3], 0.14, true);    // exhausts
     }
     K.prism(red, [[0.1, 1.05], [0.9, 1.05], [0.28, 1.56], [0.1, 1.56]], 1.76);         // windshield wedge
-    K.slope(eyesPrint('#2a7de1', '#d01012'), 1.56, [0.86, 1.083], [0.32, 1.527]);
+    if (!opt.face) K.slope(glassPrint(), 1.56, [0.86, 1.083], [0.32, 1.527]);
     K.prism(red, [[-1.9, 1.05], [-1.0, 1.05], [-1.0, 1.56], [-1.15, 1.56], [-1.9, 1.07]], 1.76); // fastback
     K.box(GLASS(), 1.3, 0.03, 0.5, 0, 1.335, -1.515, -0.58);
     K.box(DARK(), 1.3, 0.04, 1.12, 0, 1.06, -0.45);                                    // cockpit floor
     K.box(red, 2.3, 0.1, 0.56, 0, 1.5, -2.0);                                          // wing
     K.studs(red, [-0.8, 0, 0.8], [-2.0], 1.55);
     K.studs(red, [-0.4, 0.4], [1.2], 1.03);
-    K.decal(smilePrint(), 1.25, 0.3, [0, 0.49, 2.2], [0, 0, 1], [1, 0, 0]);
     K.wheels(mkWheel(r, 0.44, COLORS.red, { bars: 3, barT: 0.3 }), X, [Z, -Z]);
     return { y: 1.58, z: -0.42 };
   },
 
-  // Rusty tow truck: eyes in the windshield, buck teeth, one working headlight, boom and hook. Rider rides in the bed.
-  tow(K, color) {
+  // Rusty tow truck with a boom and hook. Rider rides in the bed. (opt.face: the family pack prints a face)
+  tow(K, color, opt = {}) {
     const brown = plastic(color, { roughness: 0.5 }), rust = plastic(0x6e3a1f, { roughness: 0.6 }), teal = plastic(0x5fa39c, { roughness: 0.5 }), steel = plastic(0x74777a, { roughness: 0.5 });
     const r = 0.55, Zf = 1.35, Zr = -1.3, X = 1.02;
     K.prism(brown, [...underside(-2.14, 2.14, 0.4, [[Zr, r, 0.67], [Zf, r, 0.67]]), [2.2, 0.5], [2.2, 1.24], [2.12, 1.34], [-2.14, 1.34], [-2.2, 1.26], [-2.2, 0.5]], 2.44);
     K.prism(brown, [[0.5, 1.34], [2.05, 1.34], [2.1, 1.45], [2.06, 1.68], [1.9, 1.8], [0.5, 1.8]], 1.5);             // hood
     K.prism(brown, [[-0.65, 1.34], [0.5, 1.34], [0.42, 2.38], [0.3, 2.46], [-0.55, 2.46], [-0.65, 2.38]], 2.2);      // cab
-    K.decal(eyesPrint('#6f8f3a', '#8a4b2a'), 1.9, 0.76, [0, 1.99, 0.452], [0, 0.077, 0.997], [1, 0, 0]);
+    if (!opt.face) K.decal(glassPrint(), 1.9, 0.76, [0, 1.99, 0.452], [0, 0.077, 0.997], [1, 0, 0]);
     K.box(teal, 2.0, 0.1, 0.76, 0, 2.5, -0.12);                                        // faded roof
     K.studs(teal, [-0.8, 0.8], [-0.12], 2.55);
     K.put(cyl(0.15, 0.17, 0.2, 12), plastic(0xff9a1a, { emissive: 0xff7a00, emissiveIntensity: 0.6 }), 0, 2.65, -0.12);
     K.box(DARK(), 1.0, 0.26, 0.04, 0, 1.57, 2.09);                                      // grille
     K.studs(brown, [-0.4, 0.4], [1.2], 1.8);
     K.put(cyl(0.16, 0.16, 0.2, 12), steel, 0, 1.9, 0.85);                               // air cleaner
-    K.decal(materMouth(), 1.5, 0.56, [0, 0.86, 2.2], [0, 0, 1], [1, 0, 0]);
     for (const s of [-1, 1]) {
-      K.box(plastic(COLORS.white), 0.27, 0.34, 0.1, s * 0.15, 0.93, 2.24);             // buck teeth
       K.put(cyl(0.19, 0.16, 0.34, 12), rust, s * 0.98, 1.53, 1.82, Math.PI / 2);        // headlight pods
       K.put(cyl(0.15, 0.15, 0.04, 12), s > 0 ? LAMP() : DARK(), s * 0.98, 1.53, 2.0, Math.PI / 2);
       K.box(GLASS(), 0.03, 0.5, 0.76, s * 1.105, 2.0, -0.08);
-      K.side(materDoor(s), 1.2, 0.8, s, 1.22, 0.87, 0.03);
       K.side(rustPrint(s > 0 ? 5 : 11, 256, 96), 1.3, 0.42, s, 0.75, 1.57, 1.28);
       K.box(rust, 0.14, 0.26, 1.5, s * 1.12, 1.47, -1.42);                              // bed rails
       K.beam(rust, [s * 0.85, 1.36, -1.95], [s * 0.1, 2.36, -2.42], 0.15);              // boom
@@ -427,35 +311,6 @@ const STYLES = {
     K.put(cyl(0.09, 0.09, 1.4, 8), steel, 1.0, 2.0, -0.78);                             // exhaust stack
     K.wheels(mkWheel(r, 0.46, 0x9aa7a2, { bars: 2, barT: 0.5 }), X, [Zf, Zr]);
     return { y: 1.6, z: -1.2 };
-  },
-
-  // Black and red street racer with web prints and a spider on the back.
-  spider(K, color) {
-    const blk = plastic(color, { roughness: 0.2 }), red = plastic(0xe4002b, { roughness: 0.25 }), hot = plastic(0xff4040, { emissive: 0xff0000, emissiveIntensity: 0.9 });
-    const r = 0.52, Z = 1.38, X = 1.17;
-    K.prism(blk, [[-2.12, 0.28], [2.05, 0.28], [2.2, 0.36], [2.2, 0.5], [2.02, 0.7], [1.0, 0.95], [0.6, 1.0], [-2.05, 1.0], [-2.2, 0.92], [-2.2, 0.45]], 1.92);
-    for (const s of [-1, 1]) {
-      K.prism(blk, [...underside(-2.1, 2.08, 0.28, [[-Z, r, 0.62], [Z, r, 0.62]]), [2.18, 0.4], [2.12, 0.74], [1.95, 1.02], [1.6, 1.23], [1.25, 1.27], [0.85, 1.14], [0.4, 0.92], [-0.3, 0.92], [-0.8, 1.1], [-1.2, 1.28], [-1.85, 1.3], [-2.15, 1.2], [-2.2, 0.6]], 0.5, s * X);
-      K.box(blk, 0.3, 0.3, 1.3, s * 0.78, 1.15, -0.45);                                 // cockpit sills
-      K.box(red, 0.31, 0.05, 1.3, s * 0.78, 1.3, -0.45);
-      K.side(webSide(s), 1.44, 0.56, s, X + 0.25, 0.6, 0);
-      K.box(hot, 0.34, 0.12, 0.05, s * X, 0.6, 2.15);                                   // red eyes
-      K.box(blk, 0.12, 0.5, 0.3, s * 1.1, 1.53, -1.9);                                  // wing posts
-      K.box(blk, 0.06, 0.34, 0.7, s * 1.38, 1.86, -1.92);                               // end plates
-      K.beam(CHROME(), [s * 0.5, 0.42, -2.1], [s * 0.5, 0.42, -2.3], 0.16, true);
-    }
-    K.slope(webHood(), 1.7, [1.98, 0.71], [1.02, 0.945]);
-    K.prism(plastic(0x2a0810, { roughness: 0.04, metalness: 0.3 }), [[0.2, 1.0], [0.82, 1.0], [0.32, 1.52], [0.2, 1.52]], 1.62);   // windshield
-    K.box(red, 1.7, 0.06, 0.18, 0, 1.54, 0.26);
-    K.prism(blk, [[-2.1, 1.0], [-1.1, 1.0], [-1.1, 1.55], [-1.3, 1.55], [-2.1, 1.08]], 1.86);                     // engine cover
-    K.slope(spiderBack(), 0.86, [-2.06, 1.105], [-1.34, 1.527]);
-    K.box(plastic(0x6a0a18, { roughness: 0.6 }), 1.3, 0.04, 1.3, 0, 1.01, -0.45);      // cockpit floor
-    K.box(red, 2.82, 0.1, 0.62, 0, 1.83, -1.92);                                        // wing
-    K.studs(red, [-0.8, 0, 0.8], [-1.92], 1.88);
-    K.box(red, 2.7, 0.06, 0.32, 0, 0.3, 2.1);                                           // splitter
-    K.box(hot, 1.7, 0.1, 0.05, 0, 0.78, -2.2);                                          // tail bar
-    K.wheels(mkWheel(r, 0.44, 0xe4002b, { bars: 3, barT: 0.24 }), X, [Z, -Z]);
-    return { y: 1.5, z: -0.45 };
   },
 
   // Yellow dune buggy: fat knobbly tyres, roll cage, bug-eye lamps, engine out the back.
@@ -492,7 +347,7 @@ const STYLES = {
   },
 
   // Skid-steer loader: white frame, black cage cab, lift arms down to a low bucket.
-  bobcat(K, color) {
+  skid(K, color) {
     const wht = plastic(color, { roughness: 0.3 }), blk = plastic(0x1b1b1b), arm = plastic(0x2c2f34, { roughness: 0.4 }), org = plastic(0xe8401c), steel = plastic(0x3a3d42, { roughness: 0.45 });
     const r = 0.66, X = 1.22, Zf = 0.4, Zr = -1.1;
     K.prism(wht, [[-1.9, 0.45], [0.95, 0.45], [1.08, 0.6], [1.08, 1.05], [0.95, 1.2], [-0.8, 1.2], [-0.85, 1.75], [-1.85, 1.75], [-1.97, 1.62], [-1.97, 0.6]], 1.8);
@@ -502,7 +357,6 @@ const STYLES = {
     K.decal(meshPrint(), 1.56, 1.66, [0, 2.92, 0.02], [0, 1, 0], [1, 0, 0]);
     K.studs(blk, [-0.84, 0.84], [-0.86, 0.9], 2.98);
     K.studs(wht, [-0.4, 0.4], [-1.35], 1.75);
-    K.decal(bobcatRear(), 1.7, 1.02, [0, 1.11, -1.97], [0, 0, -1], [-1, 0, 0]);
     K.put(cyl(0.08, 0.08, 0.5, 8), blk, 0.6, 2.0, -1.62);                               // exhaust
     for (const s of [-1, 1]) {
       K.box(wht, 0.1, 0.32, 1.75, s * 0.85, 1.36, 0.02);                                // cab lower panels
@@ -514,7 +368,6 @@ const STYLES = {
       K.box(org, 0.37, 0.1, 0.57, s * 1.08, 1.55, -1.6);
       K.box(TAIL(), 0.2, 0.14, 0.04, s * 1.08, 2.05, -1.885);
       K.prism(arm, [[-1.8, 2.36], [1.0, 1.98], [1.38, 1.76], [1.66, 0.5], [1.4, 0.5], [1.14, 1.56], [0.9, 1.7], [-1.8, 2.06]], 0.2, s * 1.36);
-      K.decal(bobcatArm(), 1.5, 0.23, [s * 1.46, 2.02, -0.42], [s, 0, 0], [0, s * 0.134, -s]);
       K.put(cyl(0.1, 0.1, 0.6, 10), CHROME(), s * 1.2, 2.2, -1.66, 0, 0, Math.PI / 2);  // pivot pin
       K.beam(arm, [s * 1.2, 1.46, -0.95], [s * 1.2, 1.63, -0.3], 0.15, true);           // lift cylinder
       K.beam(CHROME(), [s * 1.2, 1.63, -0.3], [s * 1.2, 1.82, 0.42], 0.08, true);
@@ -580,42 +433,8 @@ const STYLES = {
     return { y: 1.28, z: 0.76 };
   },
 
-  // The Millennium Falcon: saucer hull, front mandibles, side cockpit, radar dish, blue engine glow. Floats.
-  falcon(K, color) {
-    const hull = plastic(color, { roughness: 0.45 }), dark = plastic(0x6c7076, { roughness: 0.5 }), glow = plastic(0x9fdcff, { emissive: 0x5cc8ff, emissiveIntensity: 1.6 });
-    const R = 1.72, cz = -0.48, base = 0.62;
-    const prof = [[0, base], [0.9, base + 0.02], [R - 0.2, base + 0.12], [R, base + 0.3], [R + 0.02, base + 0.42], [R - 0.12, base + 0.56], [0.9, base + 0.8], [0.45, base + 0.86], [0, base + 0.88]];
-    K.put(cached('falconhull', () => {
-      const g = flat(new THREE.LatheGeometry(prof.map((p) => new THREE.Vector2(p[0], p[1])), 40)), pos = g.attributes.position, uv = g.attributes.uv;
-      for (let i = 0; i < pos.count; i++) uv.setXY(i, 0.5 + pos.getX(i) / (2 * R + 0.2), 0.5 - pos.getZ(i) / (2 * R + 0.2));   // panel lines seen from above
-      return g;
-    }), new THREE.MeshStandardMaterial({ map: falconTop().map, roughness: 0.45 }), 0, 0, cz);
-    // mandibles with the loading slot between them
-    for (const s of [-1, 1]) {
-      K.prism(hull, [[0.6, base + 0.2], [2.2, base + 0.26], [2.2, base + 0.5], [0.6, base + 0.62]], 0.62, s * 0.62);
-      K.box(dark, 0.2, 0.06, 1.0, s * 0.62, base + 0.6, 1.5);
-      K.box(dark, 0.5, 0.18, 0.1, s * 0.62, base + 0.38, 2.2);
-    }
-    K.box(dark, 0.62, 0.3, 0.5, 0, base + 0.42, 0.95);                                  // back of the slot
-    // cockpit tube on the right (starboard), open at the top for the pilot
-    K.put(cyl(0.42, 0.42, 1.3, 16), hull, -1.38, base + 0.48, 0.55, Math.PI / 2);
-    K.put(cyl(0.2, 0.42, 0.5, 16), hull, -1.38, base + 0.48, 1.45, Math.PI / 2);
-    K.put(cyl(0.2, 0.2, 0.06, 16), GLASS(), -1.38, base + 0.48, 1.72, Math.PI / 2);
-    K.beam(hull, [-0.9, base + 0.45, 0.2], [-1.38, base + 0.48, 0.55], 0.3);
-    // radar dish and top turret
-    K.put(cyl(0.06, 0.06, 0.3, 8), dark, 0.62, base + 0.95, 0.3);
-    K.put(cached('dish', () => new THREE.SphereGeometry(0.42, 16, 8, 0, TAU, 0, 0.9)), plastic(0xe2e4e6, { roughness: 0.35, side: THREE.DoubleSide }), 0.62, base + 1.18, 0.3, -0.5);
-    K.put(cyl(0.3, 0.36, 0.16, 16), dark, 0, base + 0.95, cz);
-    K.box(dark, 0.8, 0.07, 0.08, 0, base + 1.06, cz + 0.12); K.box(dark, 0.8, 0.07, 0.08, 0, base + 1.06, cz - 0.12);
-    // engine glow across the back and a repulsor glow underneath
-    K.put(flat(new THREE.CylinderGeometry(R + 0.03, R + 0.03, 0.18, 30, 1, true, Math.PI * 0.68, Math.PI * 0.64)), glow, 0, base + 0.42, cz);
-    K.put(cyl(0.9, 0.9, 0.03, 24), glow, 0, base - 0.02, cz);
-    K.studs(hull, [-0.9, 0.9], [cz - 0.8, cz + 0.8], base + 0.6);
-    return { y: base + 0.75, z: 0.45, x: -1.38, hover: true };
-  },
-
   // Full-size black SUV: chrome grille and trim, tinted glass, LED lamps, open sunroof for the driver.
-  denali(K, color) {
+  suv(K, color, opt = {}) {
     const blk = plastic(color, { roughness: 0.1 }), chr = CHROME(), gl = GLASS(), led = LED();
     const r = 0.6, X = 1.06, Z = 1.38;
     K.prism(blk, [...underside(-2.14, 2.14, 0.42, [[-Z, r, 0.71], [Z, r, 0.71]]), [2.2, 0.52], [2.2, 1.32], [2.1, 1.44], [1.9, 1.48], [-2.14, 1.48], [-2.2, 1.4], [-2.2, 0.52]], 2.6);
@@ -627,9 +446,9 @@ const STYLES = {
     K.box(chr, 1.26, 0.03, 0.04, 0, 2.33, 0.17); K.box(chr, 1.26, 0.03, 0.04, 0, 2.33, -0.81);   // sunroof trim
     K.studs(blk, [-0.4, 0.4], [1.0, 1.8], 1.48);
     K.studs(blk, [-0.4, 0.4], [-1.15, -1.95], 2.32);
-    K.decal(denaliGrille(), 1.5, 0.75, [0, 0.93, 2.2], [0, 0, 1], [1, 0, 0]);
+    if (!opt.brand) K.decal(suvGrille(), 1.5, 0.75, [0, 0.93, 2.2], [0, 0, 1], [1, 0, 0]);
     K.box(chr, 1.5, 0.12, 0.07, 0, 0.5, 2.19);                                           // skid plate
-    K.decal(denaliRear(), 1.6, 0.62, [0, 1.02, -2.2], [0, 0, -1], [-1, 0, 0]);
+    if (!opt.brand) K.decal(suvRear(), 1.6, 0.62, [0, 1.02, -2.2], [0, 0, -1], [-1, 0, 0]);
     K.box(chr, 2.1, 0.12, 0.08, 0, 0.56, -2.19);
     K.prism(blk, [[-1.95, 2.32], [-1.6, 2.32], [-1.85, 2.46]], 0.08, 0, 0.015);          // antenna fin
     for (const s of [-1, 1]) {
@@ -645,7 +464,6 @@ const STYLES = {
       K.box(chr, 0.22, 0.07, 1.3, s * 1.33, 0.47, 0);                                    // running boards
       for (const z of [0.12, -0.5]) K.box(chr, 0.03, 0.05, 0.2, s * 1.305, 1.3, z);      // handles
       K.box(chr, 0.26, 0.16, 0.12, s * 1.4, 1.6, 0.66);                                  // mirrors
-      K.side(denaliBadge(), 0.56, 0.14, s, 1.3, 1.02, 0.28);
       K.box(gl, 0.46, 0.68, 0.03, s * 1.02, 0.97, 2.195);                                // headlamp housings
       K.box(led, 0.1, 0.62, 0.05, s * 1.18, 0.97, 2.2); K.box(led, 0.36, 0.09, 0.05, s * 1.0, 1.24, 2.2); K.box(led, 0.36, 0.09, 0.05, s * 1.0, 0.7, 2.2);
       K.box(LAMP(), 0.22, 0.08, 0.05, s * 0.95, 0.5, 2.19);
@@ -665,6 +483,12 @@ function makeBrickCar({ color, style }) {
   if (seat.hover) obj.userData.hover = true;
   return { obj, seat };
 }
+
+// ---------- packs: a family pack adds its own styles and built-in cars (see packs.js) ----------
+export const CAR_KIT = { THREE, COLORS, plastic, canvasTexture, drawWeb, print, rr, FONT, TAU, cyl, ball, cbox, cached, flat, underside, wheel, mkWheel, studG, STYLES, CHROME, GLASS, DARK, LAMP, LED, TAIL, glassPrint, mergeGeometries };
+export function addStyle(name, fn) { STYLES[name] = fn; }
+// picture of a car code (the AI designer's preview on the phone)
+export function recipeThumb(text) { return renderThumb(normalize(buildRecipe(parseRecipe(text)), 0, 0).obj); }
 
 // ---------- scans ----------
 let loader;
@@ -813,19 +637,19 @@ export class Garage {
     for (const rec of saved) {
       try { await this._addScan(rec); } catch (e) { console.warn('could not load saved car', rec.name, e); }
     }
-    if (cloud.user) await this.loggedIn();
+    if (cloud.member) await this.loggedIn();
   }
   // true when the cars added now are kept after this tab closes
-  get saving() { return !cloud.enabled || !!cloud.user; }
+  get saving() { return !cloud.enabled || cloud.member; }
   async _save(rec) {
-    if (cloud.user) {
+    if (cloud.member) {
       try { await cloud.put(rec); return; } catch (e) { console.warn('cloud save failed', e); this.onSaveError(e); }
     }
     if (cloud.enabled) rec.session = rec.session || SESSION;
     await dbPut(rec);
   }
   async _del(rec) {
-    if (rec.cloud && cloud.user) { try { await cloud.del(rec); } catch (e) { console.warn(e); } }
+    if (rec.cloud && cloud.member) { try { await cloud.del(rec); } catch (e) { console.warn(e); } }
     await dbDel(rec.id);
   }
   // after logging in: move this computer's cars into the account, then load the account's cars
@@ -957,6 +781,24 @@ export class Garage {
     const [c] = this.cars.splice(i, 1);
     await this._del(c.rec);
     this.onChange();
+  }
+  // built-in cars from a pack; `replaces` swaps out a public one (e.g. a plain racer for a licensed look-alike)
+  addBuiltins(defs) {
+    let n = 0;
+    for (const d of defs) {
+      try {
+        const { obj, seat } = makeBrickCar(d);
+        const car = { ...d, builtin: true, pack: true, obj, seat, thumb: renderThumb(obj) };
+        let i = this.cars.findIndex((c) => c.builtin && (c.id === d.id || c.id === d.replaces));
+        if (i >= 0) this.cars.splice(i, 1, car);
+        else { i = this.cars.findIndex((c) => !c.builtin); this.cars.splice(i < 0 ? this.cars.length : i, 0, car); }
+        // a public car this one replaces may still be listed under its own id
+        if (d.replaces) this.cars = this.cars.filter((c) => c === car || c.id !== d.replaces);
+        n++;
+      } catch (e) { console.warn('pack car failed', d.name, e); }
+    }
+    this.onChange();
+    return n;
   }
   get(id) { return this.cars.find((c) => c.id === id); }
   spawn(id) { return (this.get(id) || this.cars[0]).obj.clone(true); }

@@ -112,6 +112,12 @@ button.mini{padding:4px 10px;min-height:32px;font-size:13px;box-shadow:2px 2px 0
 dialog#garage{border:4px solid var(--ink);border-radius:22px;padding:22px;width:min(1000px,94vw);max-height:88vh;box-shadow:10px 10px 0 var(--ink)}
 #gCount{font:800 15px Nunito,sans-serif;color:#666;letter-spacing:0;margin-left:8px}
 .pastebox{display:flex;gap:10px;margin:12px 0}.pastebox textarea{flex:1;font:13px/1.3 ui-monospace,Menlo,monospace;border:3px dashed #2a7de1;border-radius:14px;padding:10px;resize:vertical}.pastebox button{background:var(--yellow)}
+dialog#adults{border:4px solid var(--ink);border-radius:22px;padding:22px;width:min(640px,94vw);max-height:88vh;box-shadow:10px 10px 0 var(--ink)}
+#adults section{border-top:2px solid #eee;padding:10px 0}#adults h3{margin:0 0 6px;font:400 26px Bangers,sans-serif;letter-spacing:.04em}
+#adults .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}#adults .small{font-size:14px;color:#555}
+#adults input[type=email]{flex:1;font:inherit;font-weight:600;padding:10px;border:3px solid var(--ink);border-radius:10px}
+#adults .yes{background:var(--yellow)}#adults .filebtn{display:inline-block;font-weight:800;padding:10px 16px;border:3px solid var(--ink);border-radius:12px;background:var(--yellow);cursor:pointer}#adults .filebtn input{display:none}
+#memList{list-style:none;padding:0;margin:6px 0 10px;display:grid;gap:6px}#memList li{display:flex;gap:10px;align-items:center;font-weight:700}#memList small{color:#777}#memList button{margin-left:auto;padding:4px 10px}
 dialog#login{border:4px solid var(--ink);border-radius:22px;padding:22px;width:min(520px,94vw);box-shadow:10px 10px 0 var(--ink)}
 #loginForm label{display:grid;gap:4px;font-weight:800;margin:10px 0}#loginForm input{font:inherit;font-weight:600;padding:10px;border:3px solid var(--ink);border-radius:10px}
 #loginForm .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}#loginForm .yes{background:var(--yellow)}#loginForm .link{background:none;border:0;box-shadow:none;text-decoration:underline;padding:4px}
@@ -169,6 +175,7 @@ body.drag::after{content:"Drop the car scan here";position:fixed;inset:16px;bord
       <button id="addKb">Add keyboard player</button>
       <button id="musicBtn" aria-pressed="true">♪ Music on</button>
       <button id="acctBtn" hidden>👤 Log in to save cars</button>
+      <button id="adultsBtn">⚙️ Grown-ups</button>
     </div>
     <h2 class="sect">Pick a map</h2>
     <div id="maps"></div>
@@ -197,6 +204,22 @@ body.drag::after{content:"Drop the car scan here";position:fixed;inset:16px;bord
   <div class="pastebox"><textarea id="paste" rows="2" placeholder="Or paste a car code from Claude or ChatGPT here" spellcheck="false"></textarea><button id="pasteAdd">Add car</button></div>
   <div id="carGrid"></div>
   <p class="tips">Scan in Scaniverse (free) on the iPhone: put the car on a patterned placemat, soft daylight, slow loop around it. Crop out the table, then Share › Export › GLB. Upload from the phone's join screen or AirDrop to this computer and drop it here. The orange arrow on each picture points to the front. Use Turn left / Turn right until it points out of the car's nose. <span id="saveTip">Cars are saved in this browser only.</span></p>
+</dialog>
+
+<dialog id="adults">
+  <div class="ghead"><h2>Grown-ups</h2><button id="closeAdults">Close</button></div>
+  <section><h3>Account</h3><p id="adAcct"></p></section>
+  <section><h3>Family pack</h3><p id="adPack"></p>
+    <div class="row"><label class="filebtn">📦 Load family pack file<input type="file" id="packFile" accept=".js,text/javascript"></label>
+      <button id="packShare" hidden>Share it with every family account</button><button id="packForget" hidden>Remove from this computer</button></div>
+    <p class="small">The family pack holds the characters that are only for our family. It is never part of the public game.</p></section>
+  <section id="adFamily" hidden><h3>Family members</h3>
+    <p class="small">People you add can save cars, get the family pack and use the AI designer on your AI key. They log in with their own email and password.</p>
+    <ul id="memList"></ul>
+    <div class="row"><input type="email" id="memEmail" placeholder="their@email.com" autocomplete="off"><button id="memAdd" class="yes">Add to family</button></div>
+    <p id="memMsg" class="small"></p></section>
+  <section><h3>AI car designer</h3><p id="adAi"></p></section>
+  <p class="small"><a href="setup.html" target="_blank">Setup guide</a> (Supabase logins, family AI key)</p>
 </dialog>
 
 <dialog id="login">
