@@ -10,6 +10,8 @@ import { parseRecipe, buildRecipe } from './recipe.js';
 
 export const CAR_LEN = 4.4;   // every car is scaled to this length (game units)
 export const MAX_H = 3.4;
+export const MAX_CUSTOM = 20;   // custom cars per garage (account)
+export const FULL_MSG = `The garage is full (${MAX_CUSTOM} cars). Delete a car in the Garage on the big screen to make room.`;
 
 // ---------- built-in brick cars (forward = +Z) ----------
 // Each car is a handful of bevelled bricks, side-profile prisms and studs that get merged into one
@@ -764,7 +766,9 @@ export class Garage {
     this.cars.push(car);
     return car;
   }
+  get full() { return this.cars.filter((c) => !c.builtin).length >= MAX_CUSTOM; }
   async addRecipe(text) {
+    if (this.full) throw new Error(FULL_MSG);
     const r = parseRecipe(text); // throws a kid-friendly message if the code is broken
     const rec = { id: 'r-' + Date.now().toString(36), kind: 'recipe', name: r.name, text, frontYaw: 0, createdAt: Date.now() };
     const car = this._addRecipe(rec);
@@ -802,6 +806,7 @@ export class Garage {
   }
 
   async addFromBuffer(buffer, name) {
+    if (this.full) throw new Error(FULL_MSG);
     const rec = { id: 's-' + Date.now().toString(36), name: (name || 'My car').slice(0, 20), buffer, frontYaw: null, mode: 'scan', createdAt: Date.now() };
     const car = await this._addScan(rec);
     await this._save(rec);

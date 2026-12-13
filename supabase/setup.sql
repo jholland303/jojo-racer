@@ -28,3 +28,16 @@ drop policy if exists "own car files" on storage.objects;
 create policy "own car files" on storage.objects for all to authenticated
   using (bucket_id = 'cars' and (storage.foldername(name))[1] = (select auth.uid())::text)
   with check (bucket_id = 'cars' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- at most 20 custom cars per account (the game checks this too)
+create or replace function public.cars_limit() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  -- the game saves edits with an upsert, which also runs this: let edits of an existing car through
+  if exists (select 1 from public.cars where id = new.id) then return new; end if;
+  if (select count(*) from public.cars where user_id = new.user_id) >= 20 then
+    raise exception 'The garage is full (20 cars).';
+  end if;
+  return new;
+end $$;
+drop trigger if exists cars_limit on public.cars;
+create trigger cars_limit before insert on public.cars for each row execute function public.cars_limit();

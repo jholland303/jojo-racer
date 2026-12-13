@@ -308,7 +308,7 @@ $('#copyPrompt').onclick = async () => {
     await navigator.clipboard.writeText(promptText);
     $('#copyMsg').textContent = 'Copied! ✅ Now paste it into a new chat.';
     $('#copyPrompt').textContent = 'Copied ✓';
-  } catch { $('#copyMsg').textContent = 'Could not copy. Tap "Show the designer text" below, then select all and copy.'; }
+  } catch { $('#copyMsg').textContent = 'Could not copy. Tap "Show it", then select all and copy.'; }
 };
 function sendCode(text) {
   $('#codeMsg').hidden = true;

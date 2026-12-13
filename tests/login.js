@@ -15,7 +15,7 @@ let code = t.slice(t.indexOf('{ "jojoracer"')); code = code.slice(0, code.indexO
   const room = await h.textContent('#code');
   const p = await open(`play.html?r=${room}&local`); await p.setViewportSize({ width: 390, height: 844 });
   await p.fill('#name', 'Jojo'); await p.click('#joinBtn'); await p.waitForSelector('#lobby:not([hidden])');
-  await p.click('#makeCar'); await p.click('#goAI'); await p.click('#next'); await p.click('#next');
+  await p.click('#makeCar'); await p.click('#goAI');
   await p.fill('#code', code); await p.click('#addCode');
   try { await p.waitForSelector('#preview:not([hidden])', { timeout: 60000 }); } catch (e) { console.log('FAIL', await p.textContent('#codeMsg'), await p.textContent('#addCode'), errs); process.exit(1); }
   console.log('phone save note visible:', await p.isVisible('#pvSave'));
@@ -47,6 +47,13 @@ let code = t.slice(t.indexOf('{ "jojoracer"')); code = code.slice(0, code.indexO
   await h3.waitForFunction(() => !window.__br.cloud.user);
   await h3.waitForTimeout(500);
   console.log('after logout:', await mine(h3), '| banner:', await h3.textContent('#acct'));
+  // the garage holds 20 custom cars
+  const full = await h3.evaluate(async (code) => {
+    const g = window.__br.garage; let n = 0;
+    while (!g.full) { await g.addRecipe(code.replace('Red Rocket', 'Car ' + n++)); }
+    try { await g.addRecipe(code); return 'no limit!'; } catch (e) { return g.cars.filter((c) => !c.builtin).length + ' cars: ' + e.message; }
+  }, code);
+  console.log('limit:', full);
   console.log('ERRORS:', errs.filter((e) => !/WebGL|GPU stall/.test(e)));
   await b.close();
 })();

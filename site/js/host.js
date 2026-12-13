@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { hostRoom, newCode, isLocal, VERSION, scanKind, scanError } from './net.js';
 import { buildTrack, ROAD_W, CURB } from './track.js';
 import { MAPS, getMap } from './maps.js';
-import { Garage, CAR_LEN, renderThumb } from './cars.js';
+import { Garage, CAR_LEN, renderThumb, MAX_CUSTOM, FULL_MSG } from './cars.js';
 import { cloud, initCloud } from './cloud.js';
 import { looksLikeRecipe } from './recipe.js';
 import { RIDERS, makeRider, makeTrophy } from './riders.js';
@@ -287,6 +287,7 @@ function onConn(conn) {
         break;
       }
       case 'up-start':
+        if (garage.full) { send(p, { t: 'up-err', msg: FULL_MSG }); up = null; break; }
         if (+m.size > 60e6) { send(p, { t: 'up-err', msg: 'That file is too big (60 MB max). Export the scan at a lower quality.' }); up = null; break; }
         up = { name: String(m.name || 'My car').slice(0, 20), parts: [], got: 0 };
         break;
@@ -299,7 +300,19 @@ function onConn(conn) {
           const all = new Uint8Array(u.got); let o = 0;
           for (const part of u.parts) { if (!part) continue; all.set(new Uint8Array(part), o); o += part.byteLength; }
           const kind = scanKind(all.buffer);
-          if (kind !== 'glb') { send(p, { t: 'up-err', msg: scanError(kind, u.name) }); break; }
+          if (kind !== 'glb') {
+            // a car code file picked in the scan guide still works
+            const text = new TextDecoder().decode(all.slice(0, 300000));
+            if (looksLikeRecipe(text)) {
+              garage.addRecipe(text).then((car) => {
+                p.carId = car.id;
+                send(p, { t: 'up-done', carId: car.id, recipe: true, saved: garage.saving });
+                renderLobby(); sendState(p); toast(`${car.name} is in the garage`);
+              }).catch((e) => send(p, { t: 'up-err', msg: e.message }));
+              break;
+            }
+            send(p, { t: 'up-err', msg: scanError(kind, u.name) }); break;
+          }
           toast(`Building ${u.name}…`);
           garage.addFromBuffer(all.buffer, u.name).then((car) => {
             p.carId = car.id;
@@ -308,7 +321,7 @@ function onConn(conn) {
             toast(`${u.name} is in the garage`);
           }).catch((e) => {
             console.error(e);
-            send(p, { t: 'up-err', msg: 'Could not read that file. Export the scan as GLB and try again.' });
+            send(p, { t: 'up-err', msg: e.message === FULL_MSG ? FULL_MSG : 'Could not read that file. Export the scan as GLB and try again.' });
           });
         }
         break;
@@ -1061,6 +1074,7 @@ function renderLobby() {
 }
 
 function renderGarage() {
+  $('#gCount').textContent = `${garage.cars.filter((c) => !c.builtin).length} of ${MAX_CUSTOM} custom cars`;
   $('#carGrid').innerHTML = garage.cars.map((c) => `
     <div class="car">
       <img src="${c.thumb}" alt="">
@@ -1153,9 +1167,15 @@ async function addFiles(files) {
     }
     toast(`Building ${f.name}…`);
     try { await garage.addFromBuffer(buf, f.name.replace(/\.[a-z0-9-]+$/i, '') || 'My car'); toast('Added to the garage'); }
-    catch (e) { console.error(e); toast('Could not read that file. Export as GLB and try again.'); }
+    catch (e) { console.error(e); toast(e.message === FULL_MSG ? FULL_MSG : 'Could not read that file. Export as GLB and try again.'); }
   }
 }
+// paste a car code from Claude/ChatGPT straight into the Garage
+$('#pasteAdd').onclick = async () => {
+  const text = $('#paste').value;
+  if (!text.trim()) { toast('Paste a car code first'); return; }
+  try { const c = await garage.addRecipe(text); $('#paste').value = ''; toast(`${c.name} is in the garage`); } catch (e) { toast(e.message); }
+};
 $('#file').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
 addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('drag'); });
 addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('drag'); });

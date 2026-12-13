@@ -40,7 +40,7 @@ Open http://localhost:8765/?local for the TV page and http://localhost:8765/play
 - **Cloudflare Pages:** Workers & Pages › Create › Pages › Connect to Git › pick this repo › Build command: none › Output directory: `site`.
 
 ## Saving cars (optional login)
-Logins are only needed to keep cars. One grown-up account on the big-screen computer saves the whole family's garage
+Logins are only needed to keep cars. A garage holds up to 20 custom cars (checked in the game and by the database). One grown-up account on the big-screen computer saves the whole family's garage
 (Supabase email + password). Logged out, cars made on that page are kept until the tab closes. On login, cars already on
 the computer move into the account. Logged in, every new car is saved to the account and loads on any computer.
 With `site/js/config.js` empty there are no logins and cars stay in that browser, as before.
@@ -54,7 +54,7 @@ Test without Supabase: add `&mockcloud` to the host URL (any email, password `ra
 On the phone tap **Make my own car**. Two ways:
 
 **Design it with AI (beta, being tested; a link at the top of the scan guide).** Tap *Copy the designer*, paste it into a new Claude or ChatGPT chat, then add photos
-of a brick car or describe one. Say **done** and the chat gives a *car code* (JSON). Paste it on the phone (or pick the
+of a brick car or describe one. The chat shows the car in 3D (an HTML artifact or canvas built from `site/car-preview.html`) after each change. Say **done** and the chat gives a *car code* (JSON). Paste it on the phone (or pick the
 `.json` file, or drop it in the Garage on the computer). The game builds the car from bricks. The designer prompt is
 `site/car-prompt.txt`. Car code: `{"jojoracer":1,"name","bricks":[{x,y,z,w,d,h,color,shape}],"wheels":[{z,size,color}],"seat":{x,z}}`
 in stud units (x left→right, z back→front, y in brick heights; shapes brick/tile/slope/slope-back/round; up to 400 bricks).
