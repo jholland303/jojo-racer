@@ -12,13 +12,12 @@ html, body { width: 11in; height: 8.5in; background: #fff; font-family: Nunito, 
 .sheet { position: relative; width: 11in; height: 8.5in; display: grid; place-items: center; }
 .zone { position: absolute; left: 50%; transform: translateX(-50%); }
 /* no bigger than this: 20 x 12 cm */
-.outer { top: 0.55in; width: 20cm; height: 12cm; background: #c9cbce; border-radius: 6mm; }
+.outer { top: 0.95in; width: 20cm; height: 12cm; background: #eceef0; border-radius: 6mm; }
 /* bigger than this: 10 x 6 cm, centred in the outer box */
-.inner { top: calc(0.55in + 3cm); width: 10cm; height: 6cm; background: #eceef0; border-radius: 4mm; display: grid; place-items: center; text-align: center; }
+.inner { top: calc(0.95in + 3cm); width: 10cm; height: 6cm; background: #c9cbce; border-radius: 4mm; display: grid; place-items: center; text-align: center; }
 .lbl { font-weight: 900; text-transform: uppercase; letter-spacing: .08em; color: #5d6166; font-size: 15pt; }
-.inner .lbl { color: #8a8e93; font-size: 14pt; }
-.outer .lbl { position: absolute; top: 5mm; left: 0; right: 0; text-align: center; }
-.outer .lbl.b { top: auto; bottom: 5mm; }
+.inner .lbl { color: #4f5357; font-size: 14pt; }
+.top { position: absolute; top: 0.38in; left: 0; right: 0; text-align: center; }
 .size { display: block; font-size: 9pt; letter-spacing: .04em; font-weight: 800; margin-top: 2px; opacity: .8; text-transform: none; }
 .brand { position: absolute; bottom: 0.5in; left: 0; right: 0; text-align: center; }
 .brand h1 { font: 400 76pt/1 Bangers, Impact, sans-serif; letter-spacing: .03em; color: #e4002b; -webkit-text-stroke: 3px #0d0a1f; paint-order: stroke; text-shadow: 6px 6px 0 #0d0a1f; transform: rotate(-2deg); display: inline-block; }
@@ -27,10 +26,8 @@ html, body { width: 11in; height: 8.5in; background: #fff; font-family: Nunito, 
 </head>
 <body>
 <div class="sheet">
-  <div class="zone outer">
-    <div class="lbl">No bigger than this<span class="size">20 × 12 cm</span></div>
-    <div class="lbl b">No bigger than this</div>
-  </div>
+  <div class="lbl top">No bigger than this <span class="size">20 × 12 cm</span></div>
+  <div class="zone outer"></div>
   <div class="zone inner"><div class="lbl">Bigger than this<span class="size">10 × 6 cm</span></div></div>
   <div class="brand"><h1>JOJO <span>RACER</span></h1></div>
 </div>
