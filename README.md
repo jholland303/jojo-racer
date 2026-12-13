@@ -13,7 +13,7 @@ Build a brick car, scan it with an iPhone, race it in the browser. Phones are th
 
 Maps: **Spider City NYC** (night city, Brooklyn Bridge, Statue of Liberty, Empire State Building, rooftop gap jump), **South Padre Island** (underwater glass tunnel, sandcastle, pier jump), **Breckenridge** (Old Town Main Street, gondola, slopeside hotel, ski jump, ice lake, snow tunnel), **Chula Vista Ranch** (dirt roads, barn and pavilion you drive through, cows, deer, three German Shepherds, hay-bale jump).
 
-Riders: Jojo (main character), Han Solo, Yoda, Ninja Turtle, Dingo, Barry, No No, G, Quack Quack, Baby. Built-in cars include Lightning McQueen, Mater and the Miles Mobile.
+Riders: Jojo (main character), Han Solo, Yoda, Donatello, Dingo, Barry, No No, G, Quack Quack, Baby. Built-in cars include Lightning McQueen, Mater and the Miles Mobile.
 
 Mystery bricks: Turbo, Brick (drop behind you), Shield, **Rocket** (40% chance, chases the racer one place ahead) and **Star** (last place only: faster, see-through, can't be hit, spins out anyone it touches). Driving through a mystery brick while holding an item leaves it for someone else. The winner gets a trophy on the podium.
 

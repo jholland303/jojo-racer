@@ -70,6 +70,7 @@ function openMouth(x, w, h, y, o = {}) {
   x.strokeStyle = INK; x.lineWidth = 1.7; x.stroke(p);
 }
 const MOUTH = {
+  none() {},
   smile(x) { x.lineWidth = 2.5; x.beginPath(); x.moveTo(-13, 13); x.quadraticCurveTo(0, 25, 13, 13); x.stroke(); },
   happy(x) { openMouth(x, 14.5, 12, 11); },                    // Jojo
   huge(x) { openMouth(x, 21, 19, 7); },                      // G
@@ -120,7 +121,7 @@ function faceTex(d) {
     const ink = f.ink || INK;
     if (f.pre) f.pre(x);
     if (f.cheeks) { x.fillStyle = f.cheeks; for (const s of [-1, 1]) { x.beginPath(); x.ellipse(s * 23, 8, 6.5, 5, 0, 0, TAU); x.fill(); } }
-    eyes(x, f.eyes);
+    if (!f.noEyes) eyes(x, f.eyes);
     if (f.brows !== 'none') brows(x, f.brows, f.browCol || ink);
     x.strokeStyle = ink; x.fillStyle = ink;
     MOUTH[f.mouth](x, f);
@@ -193,12 +194,41 @@ function skiBack(accent, yoke) {
 const SPIDEY = '#151518', WEB = '#c8102e', RED = '#f0203c';
 const DEFS = {
   jojo: {
-    name: 'Jojo', blurb: 'Miles Morales style, mask up. Main character.',
-    skin: '#8d5524', shirt: SPIDEY, arm: SPIDEY, hand: '#d8142f', leg: SPIDEY,
-    face: { mouth: 'happy', brows: 'arc', ink: '#120a06', eyes: { rx: 4.4, ry: 5.8 } },
+    name: 'Jojo', blurb: 'Miles Morales style, mask down. Main character.',
+    skin: SPIDEY, shirt: SPIDEY, arm: SPIDEY, hand: '#d8142f', leg: SPIDEY,
+    face: {
+      mouth: 'none', brows: 'none', noEyes: true,
+      // full Spider-Man mask: red web all round the head, big white lenses
+      pre: (x) => {
+        x.strokeStyle = WEB; x.lineWidth = 1.1;
+        const cx = 0, cy = -3, N = 16;
+        for (let a = 0; a < N; a++) { const t = a / N * TAU; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(t) * 400, cy + Math.sin(t) * 400); x.stroke(); }
+        for (let r = 9; r < 260; r *= 1.38) {
+          x.beginPath();
+          for (let a = 0; a <= N; a++) {
+            const t0 = (a - 1) / N * TAU, t1 = a / N * TAU, tm = (t0 + t1) / 2;
+            const p1 = [cx + Math.cos(t1) * r, cy + Math.sin(t1) * r];
+            if (a === 0) x.moveTo(...p1); else x.quadraticCurveTo(cx + Math.cos(tm) * r * 0.82, cy + Math.sin(tm) * r * 0.82, ...p1);
+          }
+          x.stroke();
+        }
+      },
+      post: (x) => {
+        for (const s of [-1, 1]) {
+          x.beginPath();
+          x.moveTo(s * 4, 6);
+          x.quadraticCurveTo(s * 5, -14, s * 31, -21);
+          x.quadraticCurveTo(s * 34, -2, s * 21, 9);
+          x.quadraticCurveTo(s * 12, 13, s * 4, 6);
+          x.closePath();
+          x.fillStyle = '#ffffff'; x.fill();
+          x.strokeStyle = '#000'; x.lineWidth = 3.2; x.stroke();
+          x.strokeStyle = RED; x.lineWidth = 1; x.stroke();
+        }
+      },
+    },
     torso: (x) => { webLines(x, 50, 36, WEB); spider(x, 50, 36, 1, RED); },
     back: (x) => { webLines(x, 50, 36, WEB); spider(x, 50, 38, 1.25, RED); },
-    hat: 'mask',
   },
   captain: {
     name: 'Han Solo', blurb: 'Smirking smuggler pilot.',
@@ -237,12 +267,12 @@ const DEFS = {
     hat: 'ears',
   },
   turtle: {
-    name: 'Ninja Turtle', blurb: 'Shell-backed ninja with a blue mask.',
+    name: 'Donatello', blurb: 'Brainy ninja turtle with a purple mask.',
     skin: '#43a047', shirt: '#43a047', arm: '#43a047', hand: '#43a047', leg: '#43a047', hip: '#6b3f22', pads: '#6b3f22',
     face: {
       mouth: 'turtle', brows: 'none', eyes: { rx: 2.9, ry: 3.6, ey: -7, white: [7, 6.2] },
-      pre: (x) => { rect(x, '#1f6fd1', -220, -17.5, 440, 21); rect(x, '#164f9a', -220, -17.5, 440, 1.4); rect(x, '#164f9a', -220, 2.1, 440, 1.4); },
-      post: (x) => { x.strokeStyle = '#164f9a'; x.lineWidth = 1.3; for (const s of [-1, 1]) { x.beginPath(); x.ellipse(s * 14, -7, 7, 6.2, 0, 0, TAU); x.stroke(); } },
+      pre: (x) => { rect(x, '#7b3fb0', -220, -17.5, 440, 21); rect(x, '#552a7e', -220, -17.5, 440, 1.4); rect(x, '#552a7e', -220, 2.1, 440, 1.4); },
+      post: (x) => { x.strokeStyle = '#552a7e'; x.lineWidth = 1.3; for (const s of [-1, 1]) { x.beginPath(); x.ellipse(s * 14, -7, 7, 6.2, 0, 0, TAU); x.stroke(); } },
     },
     torso: (x) => {
       x.beginPath(); x.roundRect(17, 4, 66, 64, 14); x.fillStyle = '#e6cb78'; x.fill(); x.strokeStyle = '#8a6d2a'; x.lineWidth = 2; x.stroke();
@@ -251,7 +281,7 @@ const DEFS = {
       poly(x, '#6b3f22', [[4, 0], [18, 0], [100, 56], [100, 68]], '#3d2312', 1.3);
       belt(x, '#6b3f22', 69, 11);
       x.beginPath(); x.arc(50, 74.5, 8.5, 0, TAU); x.fillStyle = '#e9e4d4'; x.fill(); x.strokeStyle = '#3d2312'; x.lineWidth = 1.5; x.stroke();
-      x.fillStyle = '#1f6fd1'; x.font = 'bold 13px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('L', 50.3, 75.3);
+      x.fillStyle = '#7b3fb0'; x.font = 'bold 13px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('D', 50.3, 75.3);
     },
     back: (x) => belt(x, '#6b3f22', 69, 11),
     hat: 'bandana', shell: true,
@@ -526,7 +556,7 @@ const HAT = {
     for (const [a, y] of [[2.2, 0.47], [2.75, 0.5], [3.3, 0.51], [3.85, 0.5], [4.4, 0.47]]) { const w = add(head, ball(0.09, 8, 6), m('#efeee6'), Math.sin(a) * 0.3, y, Math.cos(a) * 0.3); w.scale.set(1, 0.75, 0.6); w.rotation.y = a; }
   },
   bandana(head) {
-    const blue = m('#1f6fd1');
+    const blue = m('#7b3fb0');
     add(head, ball(0.075, 10, 6), blue, 0, 0.34, -0.37).scale.set(1.2, 0.9, 0.8);
     const tail = geo('tail', () => { const g = new THREE.CylinderGeometry(0.03, 0.075, 0.34, 4); g.translate(0, -0.17, 0); g.scale(1, 1, 0.3); return g; });
     for (const s of [-1, 1]) { const t = add(head, tail, blue, s * 0.03, 0.34, -0.4); t.rotation.set(-0.75 - s * 0.2, 0, s * 0.45); }
