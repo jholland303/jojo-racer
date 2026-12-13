@@ -1,0 +1,72 @@
+const { chromium, devices } = require('playwright');
+const OUT = process.env.OUT || "/tmp/";
+const BASE = process.env.BASE || "http://localhost:8765/";
+(async () => {
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const errs = [];
+  const watch = (p, tag) => {
+    p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errs.push(`[${tag}] ${m.type()}: ${m.text()}`); });
+    p.on('pageerror', (e) => errs.push(`[${tag}] PAGEERROR ${e.message}`));
+  };
+  const host = await ctx.newPage(); watch(host, 'host');
+  await host.goto(BASE + 'index.html?local');
+  await host.waitForFunction(() => document.querySelector('#loading').hidden, null, { timeout: 60000 });
+  await host.waitForFunction(() => /^[A-Z]{4}$/.test(document.querySelector('#code').textContent), null, { timeout: 20000 });
+  const code = await host.textContent('#code');
+  console.log('room', code);
+  await host.waitForTimeout(1500);
+  await host.screenshot({ path: OUT + '1-lobby-empty.png' });
+
+  const phones = [];
+  for (const nm of ['Santi', 'Leo']) {
+    const p = await ctx.newPage(); watch(p, nm);
+    await p.setViewportSize({ width: 852, height: 393 });
+    await p.goto(BASE + `play.html?r=${code}&local`);
+    await p.fill('#name', nm);
+    await p.click('#joinBtn');
+    await p.waitForSelector('#lobby:not([hidden])', { timeout: 10000 });
+    phones.push(p);
+  }
+  await phones[0].waitForSelector('#cars button');
+  console.log('cars on phone:', await phones[0].$$eval('#cars button', (b) => b.length));
+  // phone 2 uploads a scan
+  await phones[1].setInputFiles('#file', process.env.GLB);
+  for (let w = 0; w < 20; w++) { await host.waitForTimeout(3000); const m = await phones[1].textContent('#upMsg'); console.log('upMsg', m, await host.textContent('#toast')); if (/garage|fail|read|big/i.test(m)) break; } console.log(errs.join('\n'));
+  console.log('upload result:', await phones[1].textContent('#upMsg'));
+  await phones[0].click('#cars button:nth-child(4)');
+  await host.waitForTimeout(800);
+  await phones[1].screenshot({ path: OUT + '2-phone-lobby.png' });
+  await host.screenshot({ path: OUT + '3-lobby-players.png' });
+  console.log('players', await host.evaluate(() => window.__br.players.map((p) => `${p.slot}:${p.name}:${p.carId}`)));
+
+  // garage dialog
+  await host.click('#openGarage');
+  await host.waitForTimeout(500);
+  await host.screenshot({ path: OUT + '4-garage.png' });
+  await host.click('#closeGarage');
+
+  // start; phones use auto-gas
+  for (const p of phones) await p.check('#auto');
+  await host.click('#start');
+  await host.waitForTimeout(2000);
+  await phones[0].screenshot({ path: OUT + '5-phone-countdown.png' });
+  await host.waitForFunction(() => window.__br.phase === 'race', null, { timeout: 20000 });
+  // steer a bit on phone 0
+  await host.waitForTimeout(6000);
+  await host.screenshot({ path: OUT + '6-race.png' });
+  await phones[0].screenshot({ path: OUT + '7-phone-race.png' });
+  const st = await host.evaluate(() => window.__br.racers.map((r) => ({ n: r.name, dist: Math.round(r.dist), v: Math.round(r.v), place: r.place, item: r.item })));
+  console.log('racers', JSON.stringify(st));
+  // fps estimate
+  const fps = await host.evaluate(() => new Promise((res) => { let n = 0; const t0 = performance.now(); (function f() { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(f); else res(n / 2); })(); }));
+  console.log('fps (software GL, headless)', fps);
+  // fast-forward: teleport humans near the finish to test results
+  await host.evaluate(() => { const b = window.__br; b.racers.forEach((r) => { r.dist = 3 * b.track.N - 30 + r.k; }); });
+  await host.waitForFunction(() => window.__br.phase === 'results', null, { timeout: 40000 });
+  await host.waitForTimeout(600);
+  await host.screenshot({ path: OUT + '8-results.png' });
+  await phones[0].screenshot({ path: OUT + '9-phone-done.png' });
+  console.log('ERRORS:\n' + errs.filter((e) => !/GPU stall|swiftshader|WebGL|THREE.WebGLRenderer|Automatic fallback/i.test(e)).join('\n'));
+  await browser.close();
+})().catch((e) => { console.error('TEST FAIL', e); process.exit(1); });

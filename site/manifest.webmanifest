@@ -1,0 +1,9 @@
+{
+  "name": "Brick Racers",
+  "short_name": "Brick Racers",
+  "start_url": "play.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#d01012",
+  "theme_color": "#d01012"
+}

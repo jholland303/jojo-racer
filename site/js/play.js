@@ -1,0 +1,202 @@
+import { joinRoom, isLocal } from './net.js';
+
+{
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const ord = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : (n % 10 < 4 ? n % 10 : 0)]);
+const store = {
+  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+};
+const ITEM_SVG = {
+  turbo: '<svg viewBox="0 0 40 40"><path d="M6 30 20 16 34 30v-8L20 8 6 22z" fill="#fe8a18"/><path d="M6 38 20 24l14 14v-6L20 18 6 32z" fill="#f5cd2f"/></svg>',
+  brick: '<svg viewBox="0 0 40 40"><rect x="4" y="16" width="32" height="18" rx="2" fill="#d01012"/><rect x="8" y="10" width="9" height="7" rx="2" fill="#d01012"/><rect x="23" y="10" width="9" height="7" rx="2" fill="#d01012"/></svg>',
+  shield: '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="#36aebf" opacity=".5" stroke="#0055bf" stroke-width="3"/></svg>',
+};
+
+// One id per phone so a phone that sleeps gets its own slot back. Test mode runs several
+// "phones" as tabs of one browser, so there the id is per tab.
+const idStore = isLocal ? sessionStorage : localStorage;
+let clientId = null;
+try { clientId = idStore.getItem('br-client'); } catch {}
+if (!clientId) { clientId = 'p' + Math.random().toString(36).slice(2, 12); try { idStore.setItem('br-client', clientId); } catch {} }
+const qs = new URLSearchParams(location.search);
+$('#room').value = (qs.get('r') || store.get('br-room') || '').toUpperCase();
+$('#name').value = store.get('br-name') || '';
+$('#auto').checked = store.get('br-auto') === '1';
+
+let conn = null, me = null, state = {}, cars = [], wantJoined = false, retryT;
+const input = { s: 0, g: 0, b: 0, i: false, r: false };
+let gasHeld = false;
+
+function screen(id) {
+  for (const s of ['join', 'lobby', 'pad', 'done']) $('#' + s).hidden = s !== id;
+  document.body.classList.toggle('racing', id === 'pad');
+}
+function err(msg) { const e = $('#err'); e.textContent = msg; e.hidden = !msg; }
+
+function connect() {
+  const room = $('#room').value.trim().toUpperCase();
+  const name = $('#name').value.trim() || 'Racer';
+  if (!/^[A-Z]{4}$/.test(room)) { err('Type the 4-letter code from the big screen.'); return; }
+  store.set('br-room', room); store.set('br-name', name);
+  err('');
+  $('#joinBtn').disabled = true; $('#joinBtn').textContent = 'Joining…';
+  joinRoom(room, {
+    onOpen: (c) => {
+      conn = c; wantJoined = true;
+      $('#reconnect').hidden = true;
+      c.onData(onMsg);
+      c.onClose(() => { conn = null; if (wantJoined) { $('#reconnect').hidden = false; clearTimeout(retryT); retryT = setTimeout(connect, 1500); } });
+      c.send({ t: 'join', name, clientId });
+    },
+    onError: (type) => {
+      $('#joinBtn').disabled = false; $('#joinBtn').textContent = 'Join race';
+      if (wantJoined) { clearTimeout(retryT); retryT = setTimeout(connect, 2500); return; }
+      err(type === 'peer-unavailable' ? 'No game with that code. Check the big screen.' : 'Could not connect. Check the phone is on the same Wi-Fi with internet, then try again.');
+    },
+  });
+}
+$('#joinBtn').onclick = () => { wake(); connect(); };
+$('#room').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
+
+function onMsg(m) {
+  if (!m || typeof m !== 'object') return;
+  switch (m.t) {
+    case 'welcome':
+      me = m;
+      document.documentElement.style.setProperty('--c', m.color);
+      document.querySelector('meta[name=theme-color]').content = m.color;
+      $('#hello').textContent = `Hi ${m.name}!`;
+      $('#nm').textContent = m.name;
+      $('#joinBtn').disabled = false; $('#joinBtn').textContent = 'Join race';
+      break;
+    case 'full':
+      wantJoined = false;
+      $('#joinBtn').disabled = false; $('#joinBtn').textContent = 'Join race';
+      screen('join');
+      err(m.why === 'race' ? 'A race is on. Join when it ends.' : 'The game is full (4 players).');
+      break;
+    case 'cars': cars = m.cars || []; drawCars(); break;
+    case 'state': state = m; applyState(); break;
+    case 'buzz': flash(); break;
+    case 'up-done': upDone('Your car is in the garage!'); break;
+    case 'up-err': upDone(m.msg || 'Upload failed.'); break;
+  }
+}
+
+function drawCars() {
+  const box = $('#cars');
+  box.replaceChildren(...cars.map((c) => {
+    const b = document.createElement('button');
+    b.dataset.id = c.id;
+    b.setAttribute('aria-pressed', c.id === state.carId);
+    const img = document.createElement('img'); img.src = c.thumb; img.alt = '';
+    const s = document.createElement('span'); s.textContent = c.name;
+    b.append(img, s);
+    return b;
+  }));
+}
+$('#cars').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-id]');
+  if (b && conn) { conn.send({ t: 'pick', carId: b.dataset.id }); state.carId = b.dataset.id; drawCars(); }
+});
+
+let lastPhase = '';
+function applyState() {
+  const s = state;
+  if (s.phase === 'lobby') screen('lobby');
+  else if (s.phase === 'results' || s.fin) {
+    screen('done');
+    $('#doneText').textContent = s.place ? `You came ${ord(s.place)}!` : 'Finished!';
+  } else screen('pad');
+  if (s.phase !== lastPhase) { lastPhase = s.phase; drawCars(); }
+  else $('#cars').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === s.carId));
+  $('#place').textContent = s.place ? ord(s.place) : '-';
+  $('#lap').textContent = s.lap ? `Lap ${s.lap}/${s.laps}` : '';
+  const it = $('#item');
+  if (it.dataset.item !== String(s.item)) { it.dataset.item = String(s.item); it.innerHTML = s.item ? ITEM_SVG[s.item] : ''; it.classList.toggle('empty', !s.item); }
+  $('#overlay').textContent = s.phase === 'countdown' ? (s.cd > 3 ? 'Ready' : String(s.cd || 'GO')) : '';
+}
+
+// ---------- controls ----------
+const steerEl = $('#steer'), knob = $('#knob');
+let steerId = null, sx = 0;
+steerEl.addEventListener('pointerdown', (e) => {
+  steerId = e.pointerId; sx = e.clientX;
+  steerEl.setPointerCapture(e.pointerId);
+  knob.style.display = 'block';
+  moveKnob(e);
+});
+steerEl.addEventListener('pointermove', (e) => { if (e.pointerId === steerId) moveKnob(e); });
+const endSteer = (e) => { if (e.pointerId !== steerId) return; steerId = null; input.s = 0; knob.style.display = 'none'; };
+steerEl.addEventListener('pointerup', endSteer);
+steerEl.addEventListener('pointercancel', endSteer);
+function moveKnob(e) {
+  const r = steerEl.getBoundingClientRect();
+  const range = r.width * 0.22;
+  let v = clamp((e.clientX - sx) / range, -1, 1);
+  if (Math.abs(v) < 0.12) v = 0;
+  input.s = v;
+  knob.style.left = (sx - r.left + v * range) + 'px';
+  knob.style.top = (e.clientY - r.top) + 'px';
+}
+function hold(id, on, off) {
+  const el = $(id);
+  const down = (e) => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); el.classList.add('on'); on(); };
+  const up = () => { el.classList.remove('on'); off(); };
+  el.addEventListener('pointerdown', down);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+  el.addEventListener('lostpointercapture', up);
+}
+hold('#gas', () => { gasHeld = true; }, () => { gasHeld = false; });
+hold('#brake', () => { input.b = 1; }, () => { input.b = 0; });
+hold('#item', () => { input.i = true; }, () => { input.i = false; });
+hold('#reset', () => { input.r = true; }, () => { input.r = false; });
+$('#auto').onchange = (e) => { store.set('br-auto', e.target.checked ? '1' : '0'); updateGasLabel(); };
+function updateGasLabel() { $('#gas').textContent = $('#auto').checked ? 'AUTO' : 'GO'; }
+updateGasLabel();
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+
+let lastSent = '', lastT = 0;
+setInterval(() => {
+  if (!conn) return;
+  input.g = input.b ? 0 : ($('#auto').checked ? 1 : (gasHeld ? 1 : 0));
+  const m = { t: 'input', s: +input.s.toFixed(2), g: input.g, b: input.b, i: input.i, r: input.r };
+  const k = JSON.stringify(m), now = performance.now();
+  if (k !== lastSent || now - lastT > 250) { conn.send(m); lastSent = k; lastT = now; }
+}, 33);
+
+// ---------- upload a scan ----------
+$('#file').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f || !conn) return;
+  if (!/\.(glb|gltf)$/i.test(f.name)) { upDone('Pick a .glb file (Scaniverse: Share › Export › GLB).'); return; }
+  if (f.size > 60e6) { upDone('That file is too big. Export at a lower quality.'); return; }
+  $('#up').hidden = false; $('#upMsg').textContent = 'Sending your car…'; $('#upBar').value = 0;
+  const buf = await f.arrayBuffer(), CH = 16000, n = Math.ceil(buf.byteLength / CH);
+  const c = conn;
+  c.send({ t: 'up-start', name: f.name.replace(/\.(glb|gltf)$/i, '').slice(0, 20), size: buf.byteLength });
+  for (let i = 0; i < n; i++) {
+    while (c.buffered() > 1e6) await new Promise((r) => setTimeout(r, 30));
+    if (!c.open) { upDone('Lost connection while sending. Try again.'); return; }
+    c.send({ t: 'up-chunk', i, data: buf.slice(i * CH, (i + 1) * CH) });
+    if (i % 16 === 0) { $('#upBar').value = i / n; await new Promise((r) => setTimeout(r, 0)); }
+  }
+  c.send({ t: 'up-end' });
+  $('#upBar').value = 1; $('#upMsg').textContent = 'Building your car on the big screen…';
+};
+function upDone(msg) { $('#up').hidden = false; $('#upMsg').textContent = msg; $('#upBar').value = 1; }
+
+// ---------- niceties ----------
+let lock = null;
+async function wake() { try { lock = await navigator.wakeLock?.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && wantJoined) { wake(); if (!conn) connect(); } });
+function flash() { const f = $('#flash'); f.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on'))); navigator.vibrate?.(200); }
+
+if (qs.get('r') && $('#name').value) { /* returning player: one tap */ $('#joinBtn').focus(); }
+if (isLocal) document.title += ' (test)';
+window.__pad = { input, get state() { return state; }, get conn() { return conn; }, connect };
+}

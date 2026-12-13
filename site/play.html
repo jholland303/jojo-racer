@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Brick Racers controller</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#d01012">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{--c:#d01012;--ink:#1b1b1b;--yellow:#f5cd2f;--blue:#0055bf}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--c);color:#fff;font:17px/1.35 Nunito,system-ui,sans-serif;overscroll-behavior:none}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+h1,h2,.big,.place{font-family:"Lilita One",system-ui,sans-serif;font-weight:400}
+button,input{font:800 17px Nunito,system-ui,sans-serif}
+button{border:0;border-radius:14px;padding:14px 18px;min-height:48px;background:#fff;color:var(--ink);box-shadow:0 4px 0 rgba(0,0,0,.25)}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.25)}
+input[type=text]{width:100%;padding:14px;border-radius:12px;border:0;font-size:20px;color:var(--ink)}
+[hidden]{display:none!important}
+.screen{min-height:100%;padding:20px;display:grid;gap:14px;align-content:start;max-width:760px;margin:0 auto}
+h1{font-size:44px;line-height:1;margin:8px 0 0;text-shadow:0 4px 0 rgba(0,0,0,.25)}
+.err{background:#fff;color:var(--c);border-radius:12px;padding:10px 14px;font-weight:800}
+#join{background:var(--c)}
+.go{background:var(--yellow);font:400 28px "Lilita One",sans-serif}
+#lobby h2{margin:0;font-size:32px}
+#cars{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+#cars button{padding:6px;display:grid;gap:4px;text-align:center;font-size:14px}
+#cars img{width:100%;border-radius:10px;display:block}
+#cars button[aria-pressed=true]{outline:5px solid var(--yellow);outline-offset:-1px}
+.card{background:rgba(0,0,0,.22);border-radius:14px;padding:12px 14px}
+label.toggle{display:flex;gap:10px;align-items:center;font-weight:800}
+label.toggle input{width:26px;height:26px}
+.upload{display:block;text-align:center;background:#fff;color:var(--ink);border-radius:14px;padding:14px;font-weight:800;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.upload input{display:none}
+progress{width:100%;height:14px}
+.small{font-size:14px;opacity:.9}
+
+#pad{position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:var(--c);overflow:hidden}
+#bar{position:absolute;left:0;right:0;top:0;height:64px;display:flex;align-items:center;gap:14px;padding:0 calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left));background:rgba(0,0,0,.25)}
+#bar .place{font-size:44px;line-height:1}
+#bar .nm{font:400 22px "Lilita One",sans-serif;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#bar .lp{font-weight:800}
+#steer{position:absolute;left:0;top:64px;bottom:0;width:50%;display:grid;place-items:center;border-right:3px dashed rgba(255,255,255,.35)}
+#steer .hint{font:400 26px "Lilita One",sans-serif;opacity:.7;text-align:center}
+#knob{position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 0 0 10px rgba(255,255,255,.25);display:none}
+#btns{position:absolute;right:0;top:64px;bottom:0;width:50%}
+.b{position:absolute;border-radius:50%;display:grid;place-items:center;font:400 26px "Lilita One",sans-serif;color:var(--ink);background:#fff;box-shadow:0 6px 0 rgba(0,0,0,.3);touch-action:none}
+.b.on{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.3);filter:brightness(.9)}
+#gas{width:min(44vh,170px);height:min(44vh,170px);right:calc(18px + env(safe-area-inset-right));bottom:18px;background:var(--yellow);font-size:34px}
+#item{width:min(34vh,130px);height:min(34vh,130px);right:calc(min(44vh,170px) + 40px + env(safe-area-inset-right));bottom:calc(min(44vh,170px) - 30px);padding:18px}
+#item svg{width:100%;height:100%}
+#item.empty{opacity:.45}
+#brake{width:84px;height:84px;right:calc(min(44vh,170px) + 52px + env(safe-area-inset-right));bottom:18px;font-size:16px}
+#reset{width:64px;height:64px;right:calc(18px + env(safe-area-inset-right));top:12px;font-size:13px;border-radius:14px}
+#overlay{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font:400 64px "Lilita One",sans-serif;pointer-events:none;color:var(--yellow);-webkit-text-stroke:3px var(--ink);paint-order:stroke}
+#rotate{position:fixed;inset:0;background:var(--c);display:none;place-items:center;text-align:center;padding:30px;font:400 32px "Lilita One",sans-serif;z-index:5}
+@media (orientation:portrait){body.racing #rotate{display:grid}}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .4s}
+#flash.on{opacity:.8;transition:none}
+#done .big{font-size:72px;line-height:1;text-align:center;margin-top:30px}
+#reconnect{position:fixed;left:50%;top:12px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-weight:800;z-index:6}
+</style>
+</head>
+<body>
+<section id="join" class="screen">
+  <h1>Brick Racers</h1>
+  <label>Your name<input type="text" id="name" maxlength="14" autocomplete="off" placeholder="Name"></label>
+  <label>Room code<input type="text" id="room" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD"></label>
+  <button class="go" id="joinBtn">Join race</button>
+  <div class="err" id="err" hidden></div>
+  <p class="small">The room code is on the big screen. Tip: tap Share › Add to Home Screen to play full screen.</p>
+</section>
+
+<section id="lobby" class="screen" hidden>
+  <h2 id="hello">You're in!</h2>
+  <div class="card">Pick your car. The race starts from the big screen.</div>
+  <div id="cars"></div>
+  <label class="upload">Add my scanned car (.glb)<input type="file" id="file"></label>
+  <div id="up" class="card" hidden><div id="upMsg">Sending…</div><progress id="upBar" max="1" value="0"></progress></div>
+  <label class="toggle card"><input type="checkbox" id="auto"> Auto-gas (for little racers)</label>
+  <p class="small">Scan your car in the free Scaniverse app, then Share › Export › GLB, and add it here.</p>
+</section>
+
+<section id="pad" hidden>
+  <div id="bar"><span class="place" id="place">-</span><span class="nm" id="nm"></span><span class="lp" id="lap"></span></div>
+  <div id="steer"><div class="hint">‹ slide to steer ›</div><div id="knob"></div></div>
+  <div id="btns">
+    <div class="b" id="reset">Reset</div>
+    <div class="b empty" id="item"></div>
+    <div class="b" id="brake">Brake</div>
+    <div class="b" id="gas">GO</div>
+  </div>
+  <div id="overlay"></div>
+</section>
+
+<section id="done" class="screen" hidden>
+  <div class="big" id="doneText">Finished!</div>
+  <div class="card" style="text-align:center">Look at the big screen</div>
+</section>
+
+<div id="rotate">Turn your phone sideways</div>
+<div id="flash"></div>
+<div id="reconnect" hidden>Reconnecting…</div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script type="module" src="js/play.js"></script>
+</body>
+</html>
