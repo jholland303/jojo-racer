@@ -132,7 +132,7 @@ export async function parseScan(buffer) {
 let dbp;
 function db() {
   if (!dbp) dbp = new Promise((res, rej) => {
-    const r = indexedDB.open('brickracers', 1);
+    const r = indexedDB.open('jojoracer', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('cars', { keyPath: 'id' });
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);

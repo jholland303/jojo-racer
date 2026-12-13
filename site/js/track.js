@@ -124,7 +124,7 @@ export function buildTrack(scene, id = 'backyard') {
     new THREE.MeshStandardMaterial({ map: canvasTexture(512, 64, (x, w, h) => {
       x.fillStyle = '#d01012'; x.fillRect(0, 0, w, h);
       x.fillStyle = '#fff'; x.font = 'bold 44px "Lilita One", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillText('BRICK RACERS', w / 2, h / 2 + 2);
+      x.fillText('JOJO RACER', w / 2, h / 2 + 2);
     }) }), plastic(COLORS.red)]);
   banner.position.y = 9.6;
   banner.castShadow = true;

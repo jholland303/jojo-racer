@@ -1,4 +1,4 @@
-# Brick Racers: plan
+# Jojo Racer: plan
 
 A browser racing game. Kids build a brick car, scan it with an iPhone, and race it. A computer (on HDMI to a TV if you want) shows the race; each kid's iPhone is the controller. Nothing to install. It's a gift you send as a link.
 

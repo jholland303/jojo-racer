@@ -2,7 +2,7 @@
 // in one browser (several tabs). Same interface either way.
 //   conn.send(obj)  conn.onData(fn)  conn.onClose(fn)  conn.close()
 
-const PREFIX = 'brickracers-v1-';
+const PREFIX = 'jojoracer-v1-';
 export const isLocal = new URLSearchParams(location.search).has('local');
 
 function makeConn(sendFn, closeFn) {

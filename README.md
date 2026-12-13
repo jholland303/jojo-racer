@@ -1,4 +1,4 @@
-# Brick Racers
+# Jojo Racer
 
 Build a brick car, scan it with an iPhone, race it in the browser. Phones are the controllers.
 

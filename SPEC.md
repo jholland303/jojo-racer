@@ -1,4 +1,4 @@
-# Brick Racers: technical spec
+# Jojo Racer: technical spec
 
 What's built, and the rules for changing it. Kids 5–12, 1–4 players, one screen, iPhone 15+ controllers.
 
@@ -9,7 +9,7 @@ iPhone (play.html) ──┐  WebRTC data channel, same Wi-Fi
 iPhone (play.html) ──┼──────────────────────────────►  Computer browser (index.html)
 iPhone (play.html) ──┘                                  runs the whole game: physics, rendering,
         │                                               garage (IndexedDB), lobby, results
-        └── first handshake only ──► PeerJS free service (0.peerjs.com) ◄── host registers "brickracers-v1-ABCD"
+        └── first handshake only ──► PeerJS free service (0.peerjs.com) ◄── host registers "jojoracer-v1-ABCD"
 ```
 
 - **The host browser is authoritative.** It runs everything. Phones send inputs and draw their own small UI from state messages. There is no game server.
