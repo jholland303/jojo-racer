@@ -5,6 +5,7 @@ import { MAPS, getMap } from './maps.js';
 import { Garage, CAR_LEN, renderThumb } from './cars.js';
 import { RIDERS, makeRider, makeTrophy } from './riders.js';
 import { COLORS, brick, canvasTexture, skyTexture } from './bricks.js';
+import { sfx, music, setMusic, musicIsOn, unlockAudio } from './sfx.js';
 
 {
 const $ = (s) => document.querySelector(s);
@@ -29,12 +30,14 @@ const ITEM_SVG = {
   rocket: '<svg viewBox="0 0 40 40"><path d="M20 3c6 5 8 12 8 20H12c0-8 2-15 8-20z" fill="#e4002b"/><circle cx="20" cy="14" r="3.5" fill="#fff"/><path d="M12 22l-6 9h8zM28 22l6 9h-8z" fill="#f5cd2f"/><path d="M15 25h10l-5 12z" fill="#fe8a18"/></svg>',
   star: '<svg viewBox="0 0 40 40"><path d="M20 3l5 11 12 1.5-9 8 2.5 12L20 30l-10.5 5.5L12 23.5l-9-8L15 14z" fill="#f5cd2f" stroke="#fe8a18" stroke-width="2"/><circle cx="16.5" cy="19" r="1.8" fill="#111"/><circle cx="23.5" cy="19" r="1.8" fill="#111"/></svg>',
 };
+const ROLL_ORDER = ['turbo', 'rocket', 'brick', 'star', 'shield'];
 const KB = [
   { name: 'Keys W A S D', up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', item: 'Space', reset: 'KeyR' },
   { name: 'Arrow keys', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', item: 'Enter', reset: 'Backspace' },
 ];
 
 // physics tuning
+const ROLL = 1.2; // item roulette time
 const MAXV = 36, ACC = 24, BRAKE = 42, REV = -11, COAST = 7, TURN = 1.9, CAR_R = 1.9, G = 32;
 const DRIVE_HALF = ROAD_W / 2 + CURB - 1.3;
 const ROCKET_V = 64;
@@ -95,18 +98,62 @@ function loadMap(id) {
 
 const garage = new Garage();
 
-// ---------- sound (tiny synth) ----------
-let ac;
-function beep(f, d = 0.12, type = 'square', vol = 0.08, f2) {
-  try {
-    ac = ac || new AudioContext();
-    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
-    o.type = type; o.frequency.setValueAtTime(f, t);
-    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d);
-  } catch {}
+// ---------- effects: brick bits and item pop-ups ----------
+const fx = [];
+const bitGeo = new THREE.BoxGeometry(0.55, 0.35, 0.55), bitMats = {};
+function burst(x, y, z, colors, n = 12) {
+  for (let k = 0; k < n; k++) {
+    const c = colors[k % colors.length];
+    const m = new THREE.Mesh(bitGeo, bitMats[c] || (bitMats[c] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.35 })));
+    const a = Math.random() * Math.PI * 2, sp = 6 + Math.random() * 8;
+    m.position.set(x, y, z); scene.add(m);
+    fx.push({ m, vx: Math.cos(a) * sp, vy: 8 + Math.random() * 9, vz: Math.sin(a) * sp, life: 0.9 + Math.random() * 0.4, spin: (Math.random() - 0.5) * 20 });
+  }
 }
+const itemTex = {};
+for (const [k, svg] of Object.entries(ITEM_SVG)) {
+  const img = new Image();
+  img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 128; c.getContext('2d').drawImage(img, 4, 4, 120, 120); itemTex[k] = new THREE.CanvasTexture(c); itemTex[k].colorSpace = THREE.SRGBColorSpace; };
+  img.src = 'data:image/svg+xml,' + encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" '));
+}
+// the item you got floats up over your kart in a bubble, then shrinks into the item box
+function itemPop(r) {
+  const tex = itemTex[r.item]; if (!tex) return;
+  const g = new THREE.Group();
+  const bub = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthTest: false }));
+  bub.material.map = ringTex(); g.add(bub);
+  const ic = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false })); ic.scale.setScalar(0.8); g.add(ic);
+  g.renderOrder = 10; scene.add(g);
+  fx.push({ pop: g, r, t: 0, life: 1.1 });
+}
+let _ring;
+function ringTex() {
+  if (_ring) return _ring;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  const gr = x.createRadialGradient(64, 64, 20, 64, 64, 62); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(0.8, 'rgba(255,240,170,.9)'); gr.addColorStop(1, 'rgba(255,200,40,0)');
+  x.fillStyle = gr; x.beginPath(); x.arc(64, 64, 62, 0, 7); x.fill();
+  x.strokeStyle = '#f5cd2f'; x.lineWidth = 6; for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; x.beginPath(); x.moveTo(64 + Math.cos(a) * 46, 64 + Math.sin(a) * 46); x.lineTo(64 + Math.cos(a) * 60, 64 + Math.sin(a) * 60); x.stroke(); }
+  _ring = new THREE.CanvasTexture(c); _ring.colorSpace = THREE.SRGBColorSpace; return _ring;
+}
+function stepFx(dt) {
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const f = fx[i];
+    if (f.pop) {
+      f.t += dt; const k = f.t / f.life;
+      const s = k < 0.25 ? 4.5 * Math.sin(k / 0.25 * Math.PI / 2) * (1 + 0.25 * Math.sin(k * 40)) : 4.5 * (1 - Math.max(0, (k - 0.7) / 0.3));
+      f.pop.scale.setScalar(Math.max(0.01, s));
+      f.pop.position.set(f.r.x, f.r.y + 4.2 + k * 1.5, f.r.z);
+      f.pop.children[0].material.rotation += dt * 2;
+      if (f.t >= f.life) { scene.remove(f.pop); fx.splice(i, 1); }
+      continue;
+    }
+    f.life -= dt; f.vy -= G * dt;
+    f.m.position.x += f.vx * dt; f.m.position.y += f.vy * dt; f.m.position.z += f.vz * dt;
+    f.m.rotation.x += f.spin * dt; f.m.rotation.z += f.spin * 0.7 * dt;
+    if (f.life <= 0) { scene.remove(f.m); fx.splice(i, 1); }
+  }
+}
+function clearFx() { for (const f of fx) scene.remove(f.pop || f.m); fx.length = 0; }
 
 // ---------- players ----------
 const players = []; // humans
@@ -257,7 +304,7 @@ function sendState(p) {
     t: 'state', phase, laps, carId: p.carId, riderId: p.riderId, map: track.name,
     place: r ? r.place + 1 : 0, n: racers.length,
     lap: r ? clamp(Math.floor(r.dist / track.N) + 1, 1, laps) : 0,
-    item: r ? r.item : null, cd: phase === 'countdown' ? Math.ceil(cd) : 0, ready: r ? !!r.ready : false, fin: r ? r.finished : false,
+    item: r && !(r.rollT > 0) ? r.item : null, roll: r ? r.rollT > 0 : false, cd: phase === 'countdown' ? Math.ceil(cd) : 0, ready: r ? !!r.ready : false, fin: r ? r.finished : false,
     star: r ? r.starT > 0 : false, lready: !!p.lobbyReady,
   });
 }
@@ -342,6 +389,7 @@ function clearRace() {
   hazards.forEach((h) => scene.remove(h.mesh));
   rockets.forEach((h) => scene.remove(h.mesh));
   racers = []; hazards = []; rockets = [];
+  clearFx();
 }
 function notReady() { return players.filter((p) => p.kind === 'phone' && !p.lobbyReady); }
 function startRace() {
@@ -431,9 +479,9 @@ function rocketMesh() {
 
 function useItem(r) {
   const it = r.item; r.item = null;
-  if (it === 'turbo') { r.boost = 1.6; r.squash = 1; beep(220, 0.35, 'sawtooth', 0.05, 660); }
-  if (it === 'shield') { r.shieldT = 8; beep(520, 0.25, 'sine', 0.08, 900); }
-  if (it === 'star') { r.starT = 7; r.boost = Math.max(r.boost, 0.6); beep(660, 0.5, 'square', 0.05, 1320); }
+  if (it === 'turbo') { r.boost = 1.6; r.squash = 1; sfx.turbo(); }
+  if (it === 'shield') { r.shieldT = 8; sfx.shield(); }
+  if (it === 'star') { r.starT = 7; r.boost = Math.max(r.boost, 0.6); sfx.star(); }
   if (it === 'brick') {
     const m = brickMesh();
     const hx = r.x - Math.sin(r.h) * 4, hz = r.z - Math.cos(r.h) * 4;
@@ -441,7 +489,7 @@ function useItem(r) {
     scene.add(m);
     hazards.push({ mesh: m, x: hx, y: track.gy[r.idx], z: hz, owner: r, safe: 0.6 });
     if (hazards.length > 14) scene.remove(hazards.shift().mesh);
-    beep(300, 0.1, 'square', 0.06);
+    sfx.brick();
   }
   if (it === 'rocket') fireRocket(r);
 }
@@ -453,7 +501,7 @@ function fireRocket(r) {
   scene.add(m);
   rockets.push({ mesh: m, owner: r, target, prog: r.idx + 3, lat: (r.x - track.S[r.idx].p.x) * track.S[r.idx].l.x + (r.z - track.S[r.idx].p.z) * track.S[r.idx].l.z, x: r.x, y: r.y + 1.2, z: r.z, t: 0, homing: false });
   if (target) { target.warnT = 4; if (target.player) send(target.player, { t: 'warn' }); }
-  beep(180, 0.4, 'sawtooth', 0.06, 520);
+  sfx.rocket();
 }
 function stepRockets(dt) {
   const N = track.N;
@@ -484,7 +532,7 @@ function stepRockets(dt) {
     let done = rk.t > 9;
     for (const o of racers) {
       if (o === rk.owner && rk.t < 1.5) continue;
-      if ((o.x - rk.x) ** 2 + (o.z - rk.z) ** 2 < 2.7 ** 2 && Math.abs(o.y + 1 - rk.y) < 3) { hit(o, true); done = true; break; }
+      if ((o.x - rk.x) ** 2 + (o.z - rk.z) ** 2 < 2.7 ** 2 && Math.abs(o.y + 1 - rk.y) < 3) { hit(o, true); sfx.boom(); burst(rk.x, rk.y, rk.z, [0xff7a00, 0xf5cd2f, 0xe4002b], 18); done = true; break; }
     }
     if (done) { scene.remove(rk.mesh); rockets.splice(i, 1); if (rk.target) rk.target.warnT = 0; }
   }
@@ -492,10 +540,10 @@ function stepRockets(dt) {
 
 function hit(r, big) {
   if (r.starT > 0 || r.hitT > 0) return;
-  if (r.shieldT > 0) { r.shieldT = 0; beep(900, 0.15, 'sine', 0.08, 400); return; }
+  if (r.shieldT > 0) { r.shieldT = 0; sfx.shieldPop(); return; }
   r.spin = r.spin0 = big ? 1.2 : 0.9; r.hitT = r.spin;
   if (big && !r.air) { r.vy = 9; r.air = true; }
-  beep(140, 0.3, 'sawtooth', 0.08, 60);
+  sfx.hit();
   if (r.player) send(r.player, { t: 'buzz' });
 }
 
@@ -550,7 +598,7 @@ function stepRacer(r, inp, dt) {
     r.v *= 1 - 0.55 * into * Math.min(1, dt * 30);
     const ty = Math.atan2(s.t.x, s.t.z), fwd = fx * s.t.x + fz * s.t.z;
     if (fwd > 0) { const k = Math.min(1, dt * 6); r.h += wrapA(ty - r.h) * k; r.md += wrapA(ty - r.md) * k; }
-    if (into > 0.5 && Math.abs(r.v) > 12 && !r.cpu) beep(110, 0.08, 'square', 0.03);
+    if (into > 0.5 && Math.abs(r.v) > 12 && !r.cpu) { if (!(r.bumpT > 0)) { sfx.bump(); r.bumpT = 0.3; } }
   }
   let dd = r.idx - prev;
   if (dd > N / 2) dd -= N; else if (dd < -N / 2) dd += N;
@@ -559,7 +607,7 @@ function stepRacer(r, inp, dt) {
   // height: ramps throw you, gaps drop you
   const voidHere = track.isVoid[r.idx];
   const gY = voidHere ? -Infinity : track.gy[r.idx];
-  const y0 = r.y;
+  const y0 = r.y, wasAir = r.air;
   r.vy -= G * dt;
   r.y += r.vy * dt;
   if (!r.air && r.y < gY + 0.01 + 0.5 && r.y > gY - 3 && !voidHere) {
@@ -567,9 +615,11 @@ function stepRacer(r, inp, dt) {
     r.vy = Math.max(-40, (gY - y0) / dt); r.y = gY;
     if (r.vy < -2 && gY < y0 - 0.45) { r.air = true; r.y = y0 + r.vy * dt; }
   } else if (r.y <= gY) {
-    if (r.air && r.vy < -12) { r.squash = 1; if (!r.cpu) beep(90, 0.12, 'square', 0.05); }
+    if (r.air && r.vy < -12) { r.squash = 1; if (!r.cpu) sfx.land(); }
     r.y = gY; r.vy = 0; r.air = false;
   } else r.air = r.y > gY + 0.05;
+  if (!wasAir && r.air && r.vy > 4 && !r.cpu) sfx.jump();
+  if (r.bumpT > 0) r.bumpT -= dt;
   if (voidHere && r.y < track.gy[r.idx] - 6) respawn(r);
   else if (!voidHere && r.y < gY - 8) respawn(r);
 
@@ -582,21 +632,26 @@ function stepRacer(r, inp, dt) {
   r.prevR = inp.r;
 
   // items
-  if (inp.i && !r.prevI && r.item && r.spin === 0) useItem(r);
+  if (r.rollT > 0) {
+    r.rollT -= dt;
+    if (r.rollT <= 0) { r.rollT = 0; if (!r.cpu) { sfx.got(r.item); itemPop(r); } }
+  }
+  if (inp.i && !r.prevI && r.item && r.spin === 0 && !(r.rollT > 0)) useItem(r);
   r.prevI = inp.i;
   if (!r.item) for (const it of track.items) {
     if (it.cool > 0) continue;
     if ((it.pos.x - r.x) ** 2 + (it.pos.z - r.z) ** 2 < 2.8 ** 2 && Math.abs(it.pos.y - 1.4 - r.y) < 3) {
       it.cool = 4;
-      r.item = rollItem(r); r.itemT = 1 + Math.random() * 2;
-      if (!r.cpu) beep(660, 0.15, 'triangle', 0.08, 1320);
+      r.item = rollItem(r); r.rollT = ROLL; r.itemT = ROLL + 1 + Math.random() * 2;
+      burst(it.pos.x, it.pos.y, it.pos.z, [0xd01012, 0xf5cd2f, 0x1f6fd1, 0x00a843], r.cpu ? 6 : 12);
+      if (!r.cpu) sfx.pickup();
       break;
     }
   }
   if (!r.air) for (const pd of track.pads) {
     const dx = r.x - pd.pos.x, dz = r.z - pd.pos.z;
     if (Math.abs(dx * pd.t.x + dz * pd.t.z) < 4.5 && Math.abs(dx * pd.l.x + dz * pd.l.z) < 3.3 && Math.abs(pd.pos.y - r.y) < 2) {
-      if (r.boost < 0.5 && !r.cpu) beep(300, 0.25, 'sawtooth', 0.04, 900);
+      if (r.boost < 0.5 && !r.cpu) sfx.pad();
       r.boost = Math.max(r.boost, 1.1); r.squash = 1;
     }
   }
@@ -606,10 +661,15 @@ function stepRacer(r, inp, dt) {
     if ((hz.x - r.x) ** 2 + (hz.z - r.z) ** 2 < 2.3 ** 2 && Math.abs(hz.y - r.y) < 1.5) { scene.remove(hz.mesh); hazards.splice(i, 1); hit(r); }
   }
 
+  // new lap: chime, and a special one for the final lap
+  const lapNow = Math.max(0, Math.floor(r.dist / N));
+  if (r.lapSeen === undefined) r.lapSeen = lapNow;
+  if (lapNow > r.lapSeen) { r.lapSeen = lapNow; if (!r.cpu && lapNow < laps) { sfx.lap(lapNow === laps - 1); if (lapNow === laps - 1) r.finalT = 2.5; } }
+  if (r.finalT > 0) r.finalT -= dt;
   // finish
   if (!r.finished && r.dist >= laps * N) {
     r.finished = true; r.finishTime = raceT; r.finishOrder = ++finishCount;
-    if (!r.cpu) { beep(523, 0.15, 'square', 0.07); setTimeout(() => beep(659, 0.15, 'square', 0.07), 160); setTimeout(() => beep(784, 0.35, 'square', 0.07), 320); }
+    if (!r.cpu) sfx.finish();
   }
 }
 
@@ -636,9 +696,10 @@ function rank() {
   sorted.forEach((r, i) => { r.place = i; });
 }
 
-function allReady() { phase = 'countdown'; $('#startNow').hidden = true; beep(660, 0.2, 'square', 0.06, 990); players.forEach(sendState); }
+function allReady() { phase = 'countdown'; $('#startNow').hidden = true; sfx.lap(false); players.forEach(sendState); }
 function step(dt) {
   track.update(dt);
+  stepFx(dt);
   if (phase === 'ready') {
     // everyone presses their action button to say they are ready
     for (const r of racers) {
@@ -647,15 +708,15 @@ function step(dt) {
       const kb = p.kind === 'kb' ? kbInput(p.kb) : null;
       const i = kb ? (kb.i || kb.g > 0) : !!p.readyTap;
       p.readyTap = false;
-      if (i && !r.prevI && !r.ready) { r.ready = true; beep(520 + 120 * r.k, 0.12, 'square', 0.06); sendState(p); }
+      if (i && !r.prevI && !r.ready) { r.ready = true; sfx.ready(r.k); sendState(p); }
       r.prevI = i;
     }
     if (racers.every((r) => r.ready)) allReady();
   } else if (phase === 'countdown') {
     const before = Math.ceil(cd);
     cd -= dt;
-    if (Math.ceil(cd) !== before && before <= 3 && before > 0) beep(440, 0.15);
-    if (cd <= 0) { phase = 'race'; beep(880, 0.4); }
+    if (Math.ceil(cd) !== before && before <= 3 && before > 0) sfx.count();
+    if (cd <= 0) { phase = 'race'; sfx.go(); music('race'); }
   } else if (phase === 'race') {
     raceT += dt;
     hazards.forEach((h) => { h.safe -= dt; });
@@ -875,7 +936,15 @@ function updateHud(humans, R) {
     el.querySelector('.place').textContent = ord(r.place + 1);
     el.querySelector('.lap').textContent = r.finished ? 'Finished' : `Lap ${clamp(Math.floor(r.dist / track.N) + 1, 1, laps)}/${laps}`;
     const ib = el.querySelector('.itembox');
-    if (ib.dataset.item !== String(r.item)) { ib.dataset.item = String(r.item); ib.innerHTML = r.item ? ITEM_SVG[r.item] : ''; }
+    if (r.rollT > 0) {
+      // roulette: icons flick past, slowing down, with a tick each time
+      const k = Math.floor((1 - (r.rollT / ROLL) ** 0.6) * 14), show = ROLL_ORDER[k % ROLL_ORDER.length];
+      if (ib.dataset.item !== 'roll' + k) { ib.dataset.item = 'roll' + k; ib.innerHTML = ITEM_SVG[show]; ib.className = 'itembox rolling'; sfx.tick(k); }
+    } else if (ib.dataset.item !== String(r.item)) {
+      const popped = ib.dataset.item && ib.dataset.item.startsWith('roll') && r.item;
+      ib.dataset.item = String(r.item); ib.innerHTML = r.item ? ITEM_SVG[r.item] : '';
+      ib.className = 'itembox'; if (popped) { void ib.offsetWidth; ib.className = 'itembox pop'; }
+    }
     el.querySelector('.warn').hidden = !(r.warnT > 0);
     let msg = '';
     if (phase === 'ready') msg = r.ready ? 'READY!' : (r.player.kind === 'kb' ? `Press ${r.player.kb ? 'Enter' : 'Space'} when ready` : 'Tap READY on your phone');
@@ -884,6 +953,7 @@ function updateHud(humans, R) {
     else if (r.finished) msg = ord(r.place + 1) + '!';
     else if (r.wrongT > 1.2) msg = 'Wrong way';
     else if (r.starT > 6) msg = 'STAR POWER!';
+    else if (r.finalT > 0) msg = 'FINAL LAP!';
     else if (r.player && r.player.kind === 'phone' && !r.player.connected) msg = 'Phone disconnected';
     const m = el.querySelector('.msg');
     if (m.textContent !== msg) m.textContent = msg;
@@ -919,11 +989,12 @@ function showResults() {
   buildPodium(sorted);
   show('results');
   players.forEach(sendState);
-  [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'square', 0.06), i * 150));
+  music(''); sfx.fanfare(); setTimeout(() => { if (phase === 'results') music('lobby'); }, 4000);
 }
 
 function toLobby() {
   clearRace(); clearPodium();
+  music('lobby');
   phase = 'lobby';
   show('lobby');
   renderLobby();
@@ -1016,7 +1087,7 @@ function showWait() {
   $('#waitMsg').innerHTML = `Waiting on <b>${wait.map((p) => esc(p.name)).join(', ')}</b> to tap Ready<button id="goAnyway" class="mini">Start anyway</button>`;
 }
 $('#start').onclick = () => {
-  beep(1, 0.01, 'sine', 0.0001);
+  unlockAudio();
   if (notReady().length) { showWait(); return; }
   startRace();
 };
@@ -1025,6 +1096,13 @@ $('#again').onclick = () => startRace();
 $('#back').onclick = () => toLobby();
 $('#quit').onclick = () => toLobby();
 $('#startNow').onclick = () => { if (phase === 'ready') { racers.forEach((r) => { r.ready = true; }); allReady(); $('#startNow').hidden = true; } };
+const firstTouch = () => { unlockAudio(); if (phase === 'lobby') music('lobby'); };
+addEventListener('pointerdown', firstTouch, { once: true });
+addEventListener('keydown', firstTouch, { once: true });
+const musicBtn = $('#musicBtn');
+const paintMusic = () => { musicBtn.setAttribute('aria-pressed', musicIsOn()); musicBtn.textContent = musicIsOn() ? '♪ Music on' : '♪ Music off'; };
+musicBtn.onclick = () => { setMusic(!musicIsOn()); paintMusic(); };
+paintMusic();
 $('#openGarage').onclick = () => { renderGarage(); $('#garage').showModal(); };
 $('#closeGarage').onclick = () => $('#garage').close();
 $('#carGrid').addEventListener('click', (e) => {

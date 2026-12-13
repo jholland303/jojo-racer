@@ -27,6 +27,7 @@ $('#room').value = (qs.get('r') || store.get('br-room') || '').toUpperCase();
 $('#name').value = store.get('br-name') || '';
 $('#auto').checked = store.get('br-auto') === '1';
 
+let rollTimer = null;
 let conn = null, me = null, state = {}, cars = [], riders = [], warnT, wantJoined = false, retryT;
 const input = { s: 0, g: 0, b: 0, i: false, r: false };
 let gasHeld = false;
@@ -157,11 +158,23 @@ function applyState() {
   $('#place').textContent = s.place ? ord(s.place) : '-';
   $('#lap').textContent = s.lap ? `Lap ${s.lap}/${s.laps}` : '';
   const it = $('#item');
-  const key = String(s.item);
-  if (it.dataset.item !== key) {
-    it.dataset.item = key;
-    it.innerHTML = s.item ? ITEM_SVG[s.item] : '';
-    it.classList.toggle('empty', !s.item);
+  if (s.roll) {
+    if (!rollTimer) {
+      let k = 0; it.classList.remove('empty', 'pop'); it.classList.add('rolling'); it.dataset.item = 'roll';
+      const order = Object.keys(ITEM_SVG);
+      rollTimer = setInterval(() => { it.innerHTML = ITEM_SVG[order[k++ % order.length]]; }, 90);
+      navigator.vibrate?.(30);
+    }
+  } else {
+    const wasRolling = !!rollTimer;
+    if (rollTimer) { clearInterval(rollTimer); rollTimer = null; it.classList.remove('rolling'); }
+    const key = String(s.item);
+    if (it.dataset.item !== key) {
+      it.dataset.item = key;
+      it.innerHTML = s.item ? ITEM_SVG[s.item] : '';
+      it.classList.toggle('empty', !s.item);
+      if (wasRolling && s.item) { it.classList.remove('pop'); void it.offsetWidth; it.classList.add('pop'); navigator.vibrate?.([40, 40, 80]); }
+    }
   }
   // grid: the GO button blinks READY; everything but Reset is greyed out until you tap it
   if (s.phase !== 'ready') readySent = false;
