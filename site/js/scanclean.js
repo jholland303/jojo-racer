@@ -162,7 +162,9 @@ export function cleanScan(root) {
     if (!g.attributes.normal) g.computeVertexNormals();
     out.add(new THREE.Mesh(g, p.material));
   });
-  return { root: out, info: { ok: true, floor: !!floor, floorCut, bits, kept, total: T } };
+  const ob = new THREE.Box3().setFromObject(out);
+  // gap: lowest point of the toy above the floor; cut: the band above the floor removed as carpet fuzz
+  return { root: out, info: { ok: true, floor: !!floor, floorCut, bits, kept, total: T, gap: floor ? Math.max(0, ob.min.y) : 0, cut: eps * 3.5, height: ob.max.y - Math.min(0, ob.min.y) } };
 }
 
 // ---- 4. thin heavy scans (meshoptimizer, loaded only when needed)
@@ -190,10 +192,14 @@ export async function lighten(root, maxTris = 120000) {
 // ---- brickify: rebuild a normalized car out of studded bricks
 const PALETTE = [0xf4f4f4, 0x9ba19d, 0x646765, 0x1b1b1b, 0xc91a09, 0x7c1a1a, 0xfe8a18, 0xf5cd2f, 0xe4cd9e, 0x00852b, 0x73dca1, 0x0055bf, 0x5a93db, 0x36aebf, 0x582a12, 0xa0522d, 0xe95da2, 0x81007b, 0xbbe90b];
 const PAL = PALETTE.map((h) => new THREE.Color(h));
-function snap(r, g, b) {
+const PALS = PALETTE.map((h) => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255]); // sRGB
+const _s = {};
+// nearest brick colour, compared in sRGB (how it looks), returns a palette index
+function snapIdx(col) {
+  col.getRGB(_s, THREE.SRGBColorSpace);
   let best = 0, bd = 1e9;
-  PAL.forEach((c, i) => { const d = 0.30 * (c.r - r) ** 2 + 0.59 * (c.g - g) ** 2 + 0.11 * (c.b - b) ** 2; if (d < bd) { bd = d; best = i; } });
-  return PAL[best];
+  for (let i = 0; i < PALS.length; i++) { const c = PALS[i]; const d = 0.30 * (c[0] - _s.r) ** 2 + 0.59 * (c[1] - _s.g) ** 2 + 0.11 * (c[2] - _s.b) ** 2; if (d < bd) { bd = d; best = i; } }
+  return best;
 }
 const pixCache = new WeakMap();
 function pixels(tex) {
@@ -217,7 +223,7 @@ export function brickify(holder, { cell = 0.33 } = {}) {
   const NX = Math.max(1, Math.ceil(size.x / cell)), NY = Math.max(1, Math.ceil(size.y / hgt)), NZ = Math.max(1, Math.ceil(size.z / cell));
   const ox = bb.min.x + (size.x - NX * cell) / 2, oz = bb.min.z + (size.z - NZ * cell) / 2, oy = bb.min.y;
   const key = (i, j, k) => (j * NZ + k) * NX + i;
-  const acc = new Float32Array(NX * NY * NZ * 4);
+  const P = PALETTE.length, acc = new Uint16Array(NX * NY * NZ * P), hits = new Uint16Array(NX * NY * NZ), samples = [];
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), p = new THREE.Vector3();
   const ua = new THREE.Vector2(), ub = new THREE.Vector2(), uc = new THREE.Vector2();
   const col = new THREE.Color();
@@ -244,24 +250,33 @@ export function brickify(holder, { cell = 0.33 } = {}) {
           const X = Math.min(px.w - 1, Math.max(0, Math.floor((u - Math.floor(u)) * px.w)));
           const vv = v - Math.floor(v), Y = Math.min(px.h - 1, Math.max(0, Math.floor((px.flipY ? 1 - vv : vv) * px.h)));
           const o4 = (Y * px.w + X) * 4;
-          col.setRGB(px.d[o4] / 255, px.d[o4 + 1] / 255, px.d[o4 + 2] / 255, THREE.SRGBColorSpace).multiply(base);
+          col.setRGB(px.d[o4] / 255, px.d[o4 + 1] / 255, px.d[o4 + 2] / 255, THREE.SRGBColorSpace); // scans: the photo texture is the colour
         } else if (vc) col.fromBufferAttribute(vc, i0).multiply(base);
         else col.copy(base);
-        const q = key(i, j, k) * 4;
-        acc[q] += col.r; acc[q + 1] += col.g; acc[q + 2] += col.b; acc[q + 3]++;
+        samples.push(key(i, j, k), col.r, col.g, col.b);
       }
     }
   });
+  // scans are textured darker than the toy looks: lift everything so the average is mid-bright
+  let lum = 0, ns = samples.length / 4;
+  for (let t = 0; t < samples.length; t += 4) lum += 0.2126 * samples[t + 1] + 0.7152 * samples[t + 2] + 0.0722 * samples[t + 3];
+  const gain = ns ? Math.min(3, Math.max(1, 0.22 / (lum / ns))) : 1;
+  for (let t = 0; t < samples.length; t += 4) {
+    col.setRGB(Math.min(1, samples[t + 1] * gain), Math.min(1, samples[t + 2] * gain), Math.min(1, samples[t + 3] * gain));
+    const kk = samples[t], q = kk * P + snapIdx(col);
+    if (acc[q] < 65535) acc[q]++;
+    if (hits[kk] < 65535) hits[kk]++;
+  }
   // solid columns: fill from the lowest to the highest brick in each column
   const filled = new Uint8Array(NX * NY * NZ), colr = new Array(NX * NY * NZ);
   for (let i = 0; i < NX; i++) for (let k = 0; k < NZ; k++) {
     let lo = -1, hi = -1;
-    for (let j = 0; j < NY; j++) if (acc[key(i, j, k) * 4 + 3] > 0) { if (lo < 0) lo = j; hi = j; }
+    for (let j = 0; j < NY; j++) if (hits[key(i, j, k)] > 0) { if (lo < 0) lo = j; hi = j; }
     if (lo < 0) continue;
     let last = null;
     for (let j = hi; j >= lo; j--) {
-      const q = key(i, j, k) * 4;
-      if (acc[q + 3] > 0) last = snap(acc[q] / acc[q + 3], acc[q + 1] / acc[q + 3], acc[q + 2] / acc[q + 3]);
+      const kk = key(i, j, k);
+      if (hits[kk] > 0) { let bi = 0; for (let c = 1; c < P; c++) if (acc[kk * P + c] > acc[kk * P + bi]) bi = c; last = PAL[bi]; }
       filled[key(i, j, k)] = 1; colr[key(i, j, k)] = last;
     }
   }

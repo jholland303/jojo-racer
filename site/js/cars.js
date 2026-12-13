@@ -4,6 +4,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COLORS, plastic, canvasTexture, drawWeb, STUD_R, STUD_H } from './bricks.js';
+import { cleanScan, lighten, brickify } from './scanclean.js';
 
 export const CAR_LEN = 4.4;   // every car is scaled to this length (game units)
 export const MAX_H = 3.4;
@@ -571,7 +572,8 @@ function gltfLoader() {
 }
 
 // Put a loaded scan in a holder: front along +Z, centered, wheels on Y=0, fixed length.
-export function normalize(root, frontYaw) {
+// lift: how far (in the scan's own units) the toy floated above the floor it was scanned on.
+export function normalize(root, frontYaw, lift = 0) {
   const inner = new THREE.Group();
   inner.add(root);
   inner.rotation.y = frontYaw;
@@ -586,7 +588,8 @@ export function normalize(root, frontYaw) {
   holder.updateMatrixWorld(true);
   box = new THREE.Box3().setFromObject(inner);
   const c = box.getCenter(new THREE.Vector3());
-  inner.position.set(-c.x, -box.min.y, -c.z);
+  inner.position.set(-c.x, -box.min.y + Math.min(1.4, lift * s), -c.z);
+  holder.userData.hover = lift * s > 0.15;
   let tris = 0;
   root.traverse((o) => {
     if (o.isMesh) {
@@ -696,16 +699,43 @@ export class Garage {
   }
 
   async _addScan(rec) {
-    const root = await parseScan(rec.buffer.slice(0));
-    if (rec.frontYaw == null) rec.frontYaw = guessYaw(root);
-    const { obj, tris, size } = normalize(root, rec.frontYaw);
-    const car = { id: rec.id, name: rec.name, builtin: false, obj, root, tris, rec, stats: statsFromSize(size), seat: { y: size.y - 0.35, z: -0.3 }, thumb: renderThumb(obj) };
+    const raw = await parseScan(rec.buffer.slice(0));
+    const car = { id: rec.id, name: rec.name, builtin: false, rec, raw };
+    this._prepare(car);
+    await lighten(car.root);
+    if (rec.frontYaw == null) rec.frontYaw = guessYaw(car.root);
+    this._build(car);
     this.cars.push(car);
     return car;
   }
+  // auto clean-up (floor, loose bits), unless switched off for this car
+  _prepare(car) {
+    car.root = car.raw; car.lift = 0; car.cleaned = false;
+    if (car.rec.clean === false) return;
+    if (!car.cleanRoot) {
+      const r = cleanScan(car.raw);
+      car.cleanRoot = r.info.ok ? r.root : null;
+      car.cleanInfo = r.info;
+    }
+    if (car.cleanRoot) {
+      car.root = car.cleanRoot; car.cleaned = true;
+      const i = car.cleanInfo, gap = i.gap - i.cut;
+      car.lift = i.floor && gap > i.height * 0.1 ? gap : 0;   // built to float? keep it floating
+    }
+  }
+  _build(car) {
+    let { obj, tris, size } = normalize(car.root, car.rec.frontYaw, car.lift);
+    if (car.rec.mode === 'brick') {
+      const hov = obj.userData.hover, b = brickify(obj);
+      obj = new THREE.Group(); obj.add(b); obj.userData.hover = hov;
+      tris = b.userData.bricks * 24;
+      size = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3());
+    }
+    Object.assign(car, { obj, tris, stats: statsFromSize(size), seat: { y: size.y - 0.35, z: -0.3 }, thumb: renderThumb(obj) });
+  }
 
   async addFromBuffer(buffer, name) {
-    const rec = { id: 's-' + Date.now().toString(36), name: (name || 'My car').slice(0, 20), buffer, frontYaw: null, createdAt: Date.now() };
+    const rec = { id: 's-' + Date.now().toString(36), name: (name || 'My car').slice(0, 20), buffer, frontYaw: null, mode: 'scan', createdAt: Date.now() };
     const car = await this._addScan(rec);
     await dbPut(rec);
     this.onChange();
@@ -716,8 +746,25 @@ export class Garage {
     const c = this.get(id);
     if (!c || c.builtin) return;
     c.rec.frontYaw = (c.rec.frontYaw + dir * Math.PI / 2 + Math.PI * 2) % (Math.PI * 2);
-    const { obj, size } = normalize(c.root, c.rec.frontYaw);
-    c.obj = obj; c.stats = statsFromSize(size); c.seat = { y: size.y - 0.35, z: -0.3 }; c.thumb = renderThumb(obj);
+    this._build(c);
+    await dbPut(c.rec);
+    this.onChange();
+  }
+  // 'scan' or 'brick'
+  async setMode(id, mode) {
+    const c = this.get(id);
+    if (!c || c.builtin || c.rec.mode === mode) return;
+    c.rec.mode = mode === 'brick' ? 'brick' : 'scan';
+    this._build(c);
+    await dbPut(c.rec);
+    this.onChange();
+  }
+  // turn the automatic clean-up off if it cut away too much
+  async setClean(id, on) {
+    const c = this.get(id);
+    if (!c || c.builtin) return;
+    c.rec.clean = !!on;
+    this._prepare(c); await lighten(c.root); this._build(c);
     await dbPut(c.rec);
     this.onChange();
   }
@@ -737,5 +784,5 @@ export class Garage {
   }
   get(id) { return this.cars.find((c) => c.id === id); }
   spawn(id) { return (this.get(id) || this.cars[0]).obj.clone(true); }
-  list() { return this.cars.map((c) => ({ id: c.id, name: c.name, thumb: c.thumb })); }
+  list() { return this.cars.map((c) => ({ id: c.id, name: c.name, thumb: c.thumb, mine: !c.builtin, mode: c.rec ? c.rec.mode || 'scan' : null })); }
 }

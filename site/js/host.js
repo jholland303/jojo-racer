@@ -261,6 +261,17 @@ function onConn(conn) {
       case 'rider':
         if (phase === 'lobby' && RIDERS.some((r) => r.id === m.riderId)) { p.riderId = m.riderId; renderLobby(); sendState(p); }
         break;
+      case 'car': {
+        // the phone's preview after an upload: turn it, brick version, clean-up on/off (own scanned car only)
+        const c = garage.get(m.carId);
+        if (phase !== 'lobby' || !c || c.builtin || p.carId !== c.id) break;
+        const done = () => send(p, { t: 'car-ok', carId: c.id, cleaned: !!c.cleaned, mode: c.rec.mode || 'scan', hover: !!c.obj.userData.hover });
+        if (m.op === 'turn') garage.turn(c.id, m.v > 0 ? 1 : -1).then(done);
+        else if (m.op === 'mode') garage.setMode(c.id, m.v).then(done);
+        else if (m.op === 'clean') garage.setClean(c.id, !!m.v).then(done);
+        else if (m.op === 'name') garage.rename(c.id, String(m.v || '')).then(done);
+        break;
+      }
       case 'up-start':
         if (+m.size > 60e6) { send(p, { t: 'up-err', msg: 'That file is too big (60 MB max). Export the scan at a lower quality.' }); up = null; break; }
         up = { name: String(m.name || 'My car').slice(0, 20), parts: [], got: 0 };
@@ -278,7 +289,7 @@ function onConn(conn) {
           toast(`Building ${u.name}…`);
           garage.addFromBuffer(all.buffer, u.name).then((car) => {
             p.carId = car.id;
-            send(p, { t: 'up-done', carId: car.id });
+            send(p, { t: 'up-done', carId: car.id, cleaned: !!car.cleaned, floor: !!(car.cleanInfo && car.cleanInfo.floor), hover: !!car.obj.userData.hover });
             renderLobby(); sendState(p);
             toast(`${u.name} is in the garage`);
           }).catch((e) => {
@@ -362,10 +373,11 @@ function makeRacer(k, { player, carId, riderId, color, name, cpu }) {
   }
   const wheels = [];
   model.traverse((o) => { if (o.userData.wheel) wheels.push(o); });
+  const hoverModel = car.obj.userData.hover ? model : null;
   scene.add(g);
   const gs = track.gridSlot(k);
   return {
-    k, player, cpu, name, color, carId: car.id, riderId, g, pivot, fig, mats, shield, aura, flames, wheels, stats: car.stats || { speed: 1, turn: 1 },
+    k, player, cpu, name, color, carId: car.id, riderId, g, pivot, fig, mats, shield, aura, flames, wheels, hoverModel, stats: car.stats || { speed: 1, turn: 1 },
     x: gs.pos.x, z: gs.pos.z, y: track.gy[gs.i], vy: 0, air: false, h: gs.yaw, md: gs.yaw, v: 0, idx: gs.i, dist: gs.i - track.N, place: k,
     item: null, boost: 0, spin: 0, shieldT: 0, starT: 0, warnT: 0, wrongT: 0, fallT: 0, finished: false, finishTime: 0, finishOrder: 0,
     prevI: false, prevR: false, lane: (Math.random() * 2 - 1) * 5, laneT: 0, itemT: 1 + Math.random() * 2,
@@ -769,6 +781,7 @@ function updateVisuals(dt, t) {
     r.flames.visible = r.boost > 0;
     r.flames.scale.setScalar(0.8 + Math.random() * 0.4);
     for (const w of r.wheels) w.rotation.x += r.v * dt / 0.6;
+    if (r.hoverModel) r.pivot.position.y = 0.14 * Math.sin(t * 3 + r.k); // floats: car and rider bob together
     if (r.fig.userData.arms) r.fig.userData.arms.forEach((a, i) => { a.rotation.x = -0.9 + (r.air ? -1.2 : 0) + (r.spin > 0 ? Math.sin(t * 30 + i) * 0.8 : 0); });
   }
   for (const h of hazards) h.mesh.rotation.y += dt * 0.5;
@@ -1040,6 +1053,7 @@ function renderGarage() {
       ${c.builtin ? `<strong>${esc(c.name)}</strong>` : `<input value="${esc(c.name)}" data-rename="${c.id}" aria-label="Car name">`}
       <div class="bars"><span>Speed</span><i style="--v:${((c.stats.speed - 0.9) / 0.2) * 100}%"></i><span>Turning</span><i style="--v:${((c.stats.turn - 0.9) / 0.2) * 100}%"></i></div>
       ${c.builtin ? '<small>Built-in</small>' : `<div class="row"><button data-turn="${c.id}" data-d="1">Turn left</button><button data-turn="${c.id}" data-d="-1">Turn right</button><button data-del="${c.id}" class="del">Delete</button></div>
+      <div class="row"><button data-mode="${c.id}" aria-pressed="${c.rec.mode === 'brick'}">${c.rec.mode === 'brick' ? '🧱 Brick version' : '📷 Real scan'}</button><button data-clean="${c.id}" aria-pressed="${c.rec.clean !== false}">${c.rec.clean !== false ? (c.cleaned ? '✨ Cleaned up' : 'Clean-up found nothing') : 'Clean-up off'}</button></div>
       <small>${Math.round(c.tris / 1000)}k triangles${c.tris > 300000 ? ' · heavy, may slow the game' : ''}</small>`}
     </div>`).join('');
 }
@@ -1108,6 +1122,9 @@ $('#closeGarage').onclick = () => $('#garage').close();
 $('#carGrid').addEventListener('click', (e) => {
   const t = e.target.closest('[data-turn]'), d = e.target.closest('[data-del]');
   if (t) garage.turn(t.dataset.turn, +t.dataset.d);
+  const mo = e.target.closest('[data-mode]'), cl = e.target.closest('[data-clean]');
+  if (mo) { const c = garage.get(mo.dataset.mode); garage.setMode(c.id, c.rec.mode === 'brick' ? 'scan' : 'brick'); }
+  if (cl) { const c = garage.get(cl.dataset.clean); garage.setClean(c.id, c.rec.clean === false); }
   if (d && d.dataset.confirm) garage.remove(d.dataset.del);
   else if (d) { d.dataset.confirm = '1'; d.textContent = 'Really delete?'; }
 });

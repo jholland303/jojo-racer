@@ -50,6 +50,7 @@ iPhone (play.html) ──┘                                  runs the whole gam
 | host→phone | `warn` | a rocket is chasing you |
 | phone→host | `rider` | `riderId` |
 | phone→host | `lready` | `on` — lobby ready toggle (lobby only). Start race refuses while a phone player isn't ready, and lists who |
+| phone→host | `car` | `carId, op ('turn'/'mode'/'clean'/'name'), v` — edit your own uploaded car (lobby only); host answers `car-ok` |
 | phone→host | `ready` | GO button tapped on the grid (phase `ready`) |
 | host→phone | `buzz` | flash the screen (got hit) |
 | host→phone | `up-done` / `up-err` | `carId` / `msg` |

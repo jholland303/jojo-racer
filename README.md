@@ -38,3 +38,10 @@ Open http://localhost:8765/?local for the TV page and http://localhost:8765/play
 ## Deploy
 - **GitHub Pages:** Settings › Pages › Source: **GitHub Actions**. The included workflow (`.github/workflows/pages.yml`) publishes `site/` on every push to `main`.
 - **Cloudflare Pages:** Workers & Pages › Create › Pages › Connect to Git › pick this repo › Build command: none › Output directory: `site`.
+
+## Make your own car
+On the phone tap **Make my own car** for a 5-step guide (build, set up, scan in Scaniverse, export GLB, upload).
+Print the size guide mat at `template.pdf` (100% / actual size). Uploaded scans are cleaned automatically in the
+browser (floor and loose bits removed, levelled, heavy scans thinned; no AI service, nothing leaves the computer).
+A car that was off the ground in the scan hovers. The phone preview can turn the car, switch to a **brick version**
+(rebuilt from studded bricks) and switch the clean-up off. The same controls are in the Garage on the computer.

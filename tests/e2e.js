@@ -39,6 +39,16 @@ const BASE = process.env.BASE || "http://localhost:8765/";
   await phones[1].setInputFiles('#file', { name: 'Scan 12-13', mimeType: 'application/octet-stream', buffer: require('fs').readFileSync(process.env.GLB) });
   for (let w = 0; w < 20; w++) { await host.waitForTimeout(3000); const m = await phones[1].textContent('#upMsg'); console.log('upMsg', m, await host.textContent('#toast')); if (/garage|fail|read|big/i.test(m)) break; } console.log(errs.join('\n'));
   console.log('upload result:', await phones[1].textContent('#upMsg'));
+  // the preview after upload: brick version, then back, then close
+  await phones[1].waitForSelector('#preview:not([hidden])', { timeout: 60000 });
+  console.log('preview:', await phones[1].textContent('#pvMsg'));
+  await phones[1].screenshot({ path: OUT + '2a-phone-preview.png' });
+  await phones[1].click('#pvMode');
+  await host.waitForFunction(() => window.__br.garage.cars.some((c) => !c.builtin && c.rec.mode === 'brick'), null, { timeout: 120000 });
+  await phones[1].waitForFunction(() => document.querySelector('#pvMode').getAttribute('aria-pressed') === 'true', null, { timeout: 60000 });
+  await phones[1].screenshot({ path: OUT + '2b-phone-brick.png' });
+  console.log('brick version ok');
+  await phones[1].click('#pvDone');
   await phones[0].click('#cars button:nth-child(4)');
   await phones[1].waitForSelector('#riders button');
   await phones[1].click('#riders button:nth-child(5)');

@@ -57,6 +57,24 @@ label.toggle input{width:26px;height:26px}
 .upload input{display:none}
 progress{width:100%;height:14px}
 .small{font-size:14px;opacity:.9}
+#coach{position:fixed;inset:0;z-index:7;background:var(--c);display:grid;grid-template-rows:auto 1fr auto;padding:calc(10px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom))}
+.cbar{display:flex;justify-content:space-between;align-items:center;font-weight:800}
+button.mini{padding:6px 12px;min-height:36px;font-size:14px;box-shadow:2px 2px 0 var(--ink)}
+.steps{overflow:auto;max-width:620px;width:100%;margin:0 auto}
+.step{background:#fff;color:var(--ink);border:4px solid var(--ink);border-radius:20px;padding:18px;box-shadow:6px 6px 0 var(--ink);margin:10px 0}
+.step h2{margin:0 0 8px;font-size:36px;color:var(--c);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke}
+.step p{margin:6px 0}.step ul{margin:6px 0;padding-left:22px}.step li{margin:4px 0}
+.step .pic{font-size:56px;text-align:center;line-height:1.1}
+.cnav{display:grid;grid-template-columns:1fr 2fr;gap:12px;max-width:620px;width:100%;margin:0 auto}
+.upload.big{background:var(--yellow);font:400 30px Bangers,sans-serif;letter-spacing:.05em;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink)}
+#preview{display:grid;gap:10px;margin-top:10px}
+.step.done .pic,.step.done #up{display:none}.step.done h2{font-size:26px}.step.done .upload.big{font:800 15px Nunito,sans-serif;padding:8px;background:#fff;box-shadow:2px 2px 0 var(--ink)}
+#pvImg{width:100%;border-radius:14px;border:3px solid var(--ink)}
+#pvMsg{font-weight:800;font-size:18px;margin:0}
+.pvrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pvrow button[aria-pressed=true]{background:var(--yellow)}
+.pvname{display:grid;gap:4px;font-weight:800}.pvname input{border:3px solid var(--ink)}
+button.upload{width:100%;border:3px solid var(--ink)}
 
 #pad{position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:var(--c);overflow:hidden}
 #bar{position:absolute;left:0;right:0;top:0;height:64px;display:flex;align-items:center;gap:14px;padding:0 calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left));background:rgba(0,0,0,.25)}
@@ -116,10 +134,8 @@ body.star #pad{animation:rainbow .6s linear infinite}
     <div id="riders"></div>
     <h3>Car</h3>
     <div id="cars"></div>
-    <label class="upload">Add my scanned car (.glb)<input type="file" id="file"></label>
-    <div id="up" class="card" hidden><div id="upMsg">Sending…</div><progress id="upBar" max="1" value="0"></progress></div>
+    <button class="upload" id="makeCar">🛠️ Make my own car</button>
     <label class="toggle card"><input type="checkbox" id="auto"> Auto-gas (for little racers)</label>
-    <p class="small">Scan your car in the free Scaniverse app, then Share › Export › GLB, and add it here.</p>
     <div class="spacer"></div>
     <button class="go readyBar" id="lready">I'm ready!</button>
   </div>
@@ -133,6 +149,37 @@ body.star #pad{animation:rainbow .6s linear infinite}
     <button id="change">Change rider or car</button>
   </div>
 </section>
+
+<div id="coach" hidden>
+  <div class="cbar"><button id="coachX" class="mini">✕ Close</button><span id="stepNo"></span></div>
+  <div class="steps">
+    <article class="step" data-step="1"><div class="pic">🧱🚗</div><h2>1. Build it</h2>
+      <p>Build a car that fits on the <b>Jojo Racer mat</b>: bigger than the dark box, smaller than the light one.</p>
+      <ul><li>Make it chunky and solid</li><li>Give it wheels</li><li>Make the front easy to spot (lights, a bumper, a driver)</li><li>Bright colours scan best. Skip clear and shiny pieces</li></ul></article>
+    <article class="step" data-step="2"><div class="pic">💡🗒️</div><h2>2. Set it up</h2>
+      <p>Put the car on the mat or a plain table, not carpet.</p>
+      <ul><li>Bright room, no flash, no strong sun</li><li>Leave space to walk all the way round</li></ul></article>
+    <article class="step" data-step="3"><div class="pic">📱🔄</div><h2>3. Scan it</h2>
+      <p>Open <b>Scaniverse</b> (free in the App Store), tap <b>+</b>, then <b>Object</b>.</p>
+      <ul><li>Walk slowly round the car <b>3 times</b>: at car height, from above, and down low</li><li>Keep the car about half the screen</li><li>Move the phone, not the car</li><li>Process in <b>Detail</b> mode</li></ul></article>
+    <article class="step" data-step="4"><div class="pic">📤</div><h2>4. Save it</h2>
+      <p>In your scan tap <b>Share › Export Model › GLB</b>, then <b>Save to Files</b>.</p>
+      <p class="small">No need to crop. Jojo Racer cuts away the floor for you.</p></article>
+    <article class="step" data-step="5"><div class="pic">🏁</div><h2>5. Add it to the game</h2>
+      <label class="upload big">Pick my car file<input type="file" id="file"></label>
+      <div id="up" class="card" hidden><div id="upMsg">Sending…</div><progress id="upBar" max="1" value="0"></progress></div>
+      <div id="preview" hidden>
+        <img id="pvImg" alt="Your car">
+        <p id="pvMsg"></p>
+        <p class="small">The orange arrow is the front. Turn it until the arrow sticks out of the front of your car.</p>
+        <div class="pvrow"><button data-op="turn" data-v="1">⟲ Turn</button><button data-op="turn" data-v="-1">Turn ⟳</button></div>
+        <div class="pvrow"><button data-op="mode" id="pvMode">🧱 Make it bricks</button><button data-op="clean" id="pvClean">✨ Clean-up on</button></div>
+        <label class="pvname">Car name<input type="text" id="pvName" maxlength="20" autocomplete="off"></label>
+        <button class="go" id="pvDone">Looks good!</button>
+      </div></article>
+  </div>
+  <div class="cnav"><button id="prev">‹ Back</button><button class="go" id="next">Next ›</button></div>
+</div>
 
 <section id="pad" hidden>
   <div id="bar"><span class="place" id="place">-</span><span class="nm" id="nm"></span><span class="lp" id="lap"></span></div>

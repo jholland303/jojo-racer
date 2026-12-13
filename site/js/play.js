@@ -88,12 +88,13 @@ function onMsg(m) {
       screen('join');
       err(m.why === 'race' ? 'A race is on. Join when it ends.' : 'The game is full (4 players).');
       break;
-    case 'cars': cars = m.cars || []; drawCars(); break;
+    case 'cars': cars = m.cars || []; drawCars(); if (pv) paintPreview(); break;
     case 'riders': riders = m.riders || []; drawRiders(); break;
     case 'warn': $('#warn').hidden = false; navigator.vibrate?.([80, 60, 80]); clearTimeout(warnT); warnT = setTimeout(() => { $('#warn').hidden = true; }, 2500); break;
     case 'state': state = m; applyState(); break;
     case 'buzz': flash(); break;
-    case 'up-done': upDone('Your car is in the garage!'); break;
+    case 'up-done': upDone('Your car is in the garage!'); showPreview(m); break;
+    case 'car-ok': showPreview(m); break;
     case 'up-err': upDone(m.msg || 'Upload failed.'); break;
   }
 }
@@ -270,6 +271,54 @@ $('#file').onchange = async (e) => {
   $('#upBar').value = 1; $('#upMsg').textContent = 'Building your car on the big screen…';
 };
 function upDone(msg) { $('#up').hidden = false; $('#upMsg').textContent = msg; $('#upBar').value = 1; }
+
+// ---------- make-your-own-car coach ----------
+const steps = [...document.querySelectorAll('.step')];
+let step = 0, pv = null;
+function showStep(i) {
+  step = Math.max(0, Math.min(steps.length - 1, i));
+  steps.forEach((el, k) => { el.hidden = k !== step; });
+  $('#stepNo').textContent = `Step ${step + 1} of ${steps.length}`;
+  $('#prev').style.visibility = step ? 'visible' : 'hidden';
+  $('#next').hidden = step === steps.length - 1;
+  $('.steps').scrollTop = 0;
+}
+$('#makeCar').onclick = () => { $('#coach').hidden = false; showStep(pv ? 4 : 0); };
+$('#coachX').onclick = () => { $('#coach').hidden = true; };
+$('#prev').onclick = () => showStep(step - 1);
+$('#next').onclick = () => showStep(step + 1);
+showStep(0);
+function showPreview(m) {
+  pv = { ...(pv || {}), ...m };
+  $('#coach').hidden = false; showStep(steps.length - 1);
+  $('#preview').hidden = false;
+  steps[steps.length - 1].classList.add('done');
+  $('.step.done .upload.big').firstChild.textContent = 'Pick a different file';
+  paintPreview();
+  requestAnimationFrame(() => $('#preview').scrollIntoView({ block: 'start', behavior: 'smooth' }));
+}
+function paintPreview() {
+  const c = cars.find((x) => x.id === pv.carId);
+  if (c) { $('#pvImg').src = c.thumb; if (document.activeElement !== $('#pvName')) $('#pvName').value = c.name; pv.mode = c.mode || pv.mode; }
+  const brick = pv.mode === 'brick';
+  $('#pvMode').textContent = brick ? '📷 Back to the scan' : '🧱 Make it bricks';
+  $('#pvMode').setAttribute('aria-pressed', brick);
+  $('#pvClean').textContent = pv.cleaned ? '✨ Clean-up on' : '✨ Clean-up off';
+  $('#pvClean').setAttribute('aria-pressed', !!pv.cleaned);
+  $('#pvMsg').textContent = pv.hover ? 'It floats! 🛸 It was off the ground when you scanned it, so it hovers in the race.'
+    : pv.cleaned ? (pv.floor ? 'We cut away the floor and loose bits ✨' : 'We tidied up loose bits ✨') : 'Here is your car!';
+}
+$('#preview').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-op]'); if (!b || !conn || !pv) return;
+  let v = b.dataset.v;
+  if (b.dataset.op === 'mode') v = pv.mode === 'brick' ? 'scan' : 'brick';
+  if (b.dataset.op === 'clean') v = !pv.cleaned;
+  if (b.dataset.op === 'turn') v = +v;
+  conn.send({ t: 'car', carId: pv.carId, op: b.dataset.op, v });
+  $('#pvMsg').textContent = 'Working on it…';
+});
+$('#pvName').addEventListener('change', (e) => { if (conn && pv) conn.send({ t: 'car', carId: pv.carId, op: 'name', v: e.target.value.trim() }); });
+$('#pvDone').onclick = () => { $('#coach').hidden = true; };
 
 // ---------- niceties ----------
 let lock = null;
