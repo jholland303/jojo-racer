@@ -89,3 +89,25 @@ export function newCode() {
   for (let i = 0; i < 4; i++) s += A[Math.floor(Math.random() * A.length)];
   return s;
 }
+
+// Bump on every release: phones running an older page reload themselves.
+export const VERSION = '2026-12-13b';
+
+// What kind of 3D file is this? Checks the first bytes, not the name (iPhone file names are unreliable).
+export function scanKind(buf) {
+  const b = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
+  const s = String.fromCharCode(...b);
+  if (s === 'glTF') return 'glb';
+  if (s.startsWith('PK')) return 'zip';      // .usdz / .zip
+  if (s.startsWith('{')) return 'gltf';      // text glTF, usually needs extra files
+  if (b[0] === 0xff && b[1] === 0xd8) return 'image';
+  if (s === '\x89PNG' || s.slice(0, 3) === 'GIF') return 'image';
+  return 'other';
+}
+export function scanError(kind, name) {
+  const n = name ? `"${name}"` : 'That file';
+  if (kind === 'zip') return `${n} is a USDZ or zip file. In Scaniverse tap Share › Export and choose GLB.`;
+  if (kind === 'gltf') return `${n} is glTF text. Export as GLB (one file) instead.`;
+  if (kind === 'image') return `${n} is a photo, not a 3D scan. In Scaniverse tap Share › Export › GLB, save to Files, then pick it here.`;
+  return `${n} is not a GLB 3D file. In Scaniverse tap Share › Export › GLB, save to Files, then pick it here.`;
+}

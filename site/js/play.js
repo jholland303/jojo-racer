@@ -1,4 +1,4 @@
-import { joinRoom, isLocal } from './net.js';
+import { joinRoom, isLocal, VERSION, scanKind, scanError } from './net.js';
 
 {
 const $ = (s) => document.querySelector(s);
@@ -50,7 +50,7 @@ function connect() {
       $('#reconnect').hidden = true;
       c.onData(onMsg);
       c.onClose(() => { conn = null; if (wantJoined) { $('#reconnect').hidden = false; clearTimeout(retryT); retryT = setTimeout(connect, 1500); } });
-      c.send({ t: 'join', name, clientId });
+      c.send({ t: 'join', name, clientId, v: VERSION });
     },
     onError: (type) => {
       $('#joinBtn').disabled = false; $('#joinBtn').textContent = 'Join race';
@@ -65,6 +65,14 @@ $('#room').addEventListener('input', (e) => { e.target.value = e.target.value.to
 function onMsg(m) {
   if (!m || typeof m !== 'object') return;
   switch (m.t) {
+    case 'reload': {
+      // the big screen runs a newer version: fetch this page fresh (once per version)
+      const key = 'jr-reload-' + m.v;
+      try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch { return; }
+      const u = new URL(location.href); u.searchParams.set('r', $('#room').value); u.searchParams.set('v', Date.now());
+      location.replace(u.toString());
+      return;
+    }
     case 'welcome':
       me = m;
       document.documentElement.style.setProperty('--c', m.color);
@@ -141,8 +149,15 @@ function applyState() {
   $('#place').textContent = s.place ? ord(s.place) : '-';
   $('#lap').textContent = s.lap ? `Lap ${s.lap}/${s.laps}` : '';
   const it = $('#item');
-  if (it.dataset.item !== String(s.item)) { it.dataset.item = String(s.item); it.innerHTML = s.item ? ITEM_SVG[s.item] : ''; it.classList.toggle('empty', !s.item); }
-  $('#overlay').textContent = s.phase === 'countdown' ? (s.cd > 3 ? 'Ready' : String(s.cd || 'GO')) : '';
+  const key = s.phase === 'ready' ? (s.ready ? 'r1' : 'r0') : String(s.item);
+  if (it.dataset.item !== key) {
+    it.dataset.item = key;
+    it.innerHTML = s.phase === 'ready' ? (s.ready ? '✓' : 'READY') : s.item ? ITEM_SVG[s.item] : '';
+    it.classList.toggle('empty', s.phase !== 'ready' && !s.item);
+    it.classList.toggle('readybtn', s.phase === 'ready' && !s.ready);
+  }
+  $('#overlay').classList.toggle('side', s.phase === 'ready');
+  $('#overlay').textContent = s.phase === 'ready' ? (s.ready ? 'Waiting for the others…' : 'Tap READY') : s.phase === 'countdown' ? (s.cd > 3 ? 'Ready' : String(s.cd || 'GO')) : '';
 }
 
 // ---------- controls ----------
@@ -178,7 +193,8 @@ function hold(id, on, off) {
 }
 hold('#gas', () => { gasHeld = true; }, () => { gasHeld = false; });
 hold('#brake', () => { input.b = 1; }, () => { input.b = 0; });
-hold('#item', () => { input.i = true; }, () => { input.i = false; });
+let itemTap = false;
+hold('#item', () => { input.i = true; itemTap = true; }, () => { input.i = false; });
 hold('#reset', () => { input.r = true; }, () => { input.r = false; });
 $('#auto').onchange = (e) => { store.set('br-auto', e.target.checked ? '1' : '0'); updateGasLabel(); };
 function updateGasLabel() { $('#gas').textContent = $('#auto').checked ? 'AUTO' : 'GO'; }
@@ -190,7 +206,8 @@ let lastSent = '', lastT = 0;
 setInterval(() => {
   if (!conn) return;
   input.g = input.b ? 0 : ($('#auto').checked ? 1 : (gasHeld ? 1 : 0));
-  const m = { t: 'input', s: +input.s.toFixed(2), g: input.g, b: input.b, i: input.i, r: input.r };
+  const m = { t: 'input', s: +input.s.toFixed(2), g: input.g, b: input.b, i: input.i || itemTap, r: input.r };
+  itemTap = false;
   const k = JSON.stringify(m), now = performance.now();
   if (k !== lastSent || now - lastT > 250) { conn.send(m); lastSent = k; lastT = now; }
 }, 33);
@@ -199,12 +216,16 @@ setInterval(() => {
 $('#file').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f || !conn) return;
-  if (!/\.(glb|gltf)$/i.test(f.name)) { upDone('Pick a .glb file (Scaniverse: Share › Export › GLB).'); return; }
   if (f.size > 60e6) { upDone('That file is too big. Export at a lower quality.'); return; }
-  $('#up').hidden = false; $('#upMsg').textContent = 'Sending your car…'; $('#upBar').value = 0;
-  const buf = await f.arrayBuffer(), CH = 16000, n = Math.ceil(buf.byteLength / CH);
+  $('#up').hidden = false; $('#upMsg').textContent = 'Reading your file…'; $('#upBar').value = 0;
+  let buf;
+  try { buf = await f.arrayBuffer(); } catch { upDone('Could not open that file. If it is in iCloud, download it in the Files app first.'); return; }
+  const kind = scanKind(buf);
+  if (kind !== 'glb') { upDone(scanError(kind, f.name)); return; }
+  $('#upMsg').textContent = 'Sending your car…';
+  const CH = 16000, n = Math.ceil(buf.byteLength / CH);
   const c = conn;
-  c.send({ t: 'up-start', name: f.name.replace(/\.(glb|gltf)$/i, '').slice(0, 20), size: buf.byteLength });
+  c.send({ t: 'up-start', name: (f.name.replace(/\.[a-z0-9-]+$/i, '') || 'My car').slice(0, 20), size: buf.byteLength });
   for (let i = 0; i < n; i++) {
     while (c.buffered() > 1e6) await new Promise((r) => setTimeout(r, 30));
     if (!c.open) { upDone('Lost connection while sending. Try again.'); return; }

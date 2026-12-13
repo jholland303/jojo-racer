@@ -20,7 +20,15 @@ const BASE = process.env.BASE || "http://localhost:8765/";
   await tv.click('#addKb');
   console.log('players', await tv.evaluate(() => window.__br.players.map((p) => p.name + '/' + p.kind)));
   await tv.click('#start');
-  await tv.waitForFunction(() => window.__br.phase === 'race', null, { timeout: 30000 });
+  await tv.waitForFunction(() => window.__br.phase === 'ready', null, { timeout: 30000 });
+  await ph.waitForSelector('#item.readybtn', { timeout: 15000 });
+  await ph.click('#item', { force: true });
+  await tv.waitForTimeout(1500);
+  console.log('after phone READY, phase =', await tv.evaluate(() => window.__br.phase), 'ready =', await tv.evaluate(() => window.__br.racers.map((r) => r.ready).join()));
+  await tv.keyboard.press('Space');
+  await tv.waitForFunction(() => window.__br.phase !== 'ready', null, { timeout: 30000 });
+  console.log('all ready -> countdown');
+  await tv.waitForFunction(() => window.__br.phase === 'race', null, { timeout: 90000 });
   // phone: press gas via touch on GO and steer by dragging
   const gas = await ph.$('#gas'); const gb = await gas.boundingBox();
   await ph.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2); await ph.mouse.down();

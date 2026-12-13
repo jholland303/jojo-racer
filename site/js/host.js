@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { hostRoom, newCode, isLocal } from './net.js';
+import { hostRoom, newCode, isLocal, VERSION, scanKind, scanError } from './net.js';
 import { buildTrack, ROAD_W, CURB } from './track.js';
 import { MAPS, getMap } from './maps.js';
 import { Garage, CAR_LEN, renderThumb } from './cars.js';
@@ -176,6 +176,7 @@ function onConn(conn) {
   conn.onData((m) => {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'join') {
+      if (m.v && m.v !== VERSION) conn.send({ t: 'reload', v: VERSION }); // older phone page: ask it to refresh once
       const clientId = String(m.clientId || '').slice(0, 40);
       const name = String(m.name || 'Racer').replace(/\s+/g, ' ').trim().slice(0, 14) || 'Racer';
       p = players.find((x) => x.kind === 'phone' && x.clientId === clientId) || null;
@@ -199,6 +200,7 @@ function onConn(conn) {
     switch (m.t) {
       case 'input':
         p.input = { s: clamp(+m.s || 0, -1, 1), g: clamp(+m.g || 0, 0, 1), b: clamp(+m.b || 0, 0, 1), i: !!m.i, r: !!m.r };
+        if (m.i) p.tapI = true; // a tap shorter than a frame still counts
         break;
       case 'pick':
         if (phase === 'lobby' && garage.get(m.carId)) { p.carId = m.carId; renderLobby(); sendState(p); }
@@ -218,6 +220,8 @@ function onConn(conn) {
           const u = up; up = null;
           const all = new Uint8Array(u.got); let o = 0;
           for (const part of u.parts) { if (!part) continue; all.set(new Uint8Array(part), o); o += part.byteLength; }
+          const kind = scanKind(all.buffer);
+          if (kind !== 'glb') { send(p, { t: 'up-err', msg: scanError(kind, u.name) }); break; }
           toast(`Building ${u.name}…`);
           garage.addFromBuffer(all.buffer, u.name).then((car) => {
             p.carId = car.id;
@@ -247,7 +251,7 @@ function sendState(p) {
     t: 'state', phase, laps, carId: p.carId, riderId: p.riderId, map: track.name,
     place: r ? r.place + 1 : 0, n: racers.length,
     lap: r ? clamp(Math.floor(r.dist / track.N) + 1, 1, laps) : 0,
-    item: r ? r.item : null, cd: phase === 'countdown' ? Math.ceil(cd) : 0, fin: r ? r.finished : false,
+    item: r ? r.item : null, cd: phase === 'countdown' ? Math.ceil(cd) : 0, ready: r ? !!r.ready : false, fin: r ? r.finished : false,
     star: r ? r.starT > 0 : false,
   });
 }
@@ -262,9 +266,11 @@ addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
+const tapped = new Set(); // key presses shorter than one physics step still count
+addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT') tapped.add(e.code); });
 function kbInput(k) {
   const m = KB[k];
-  return { s: (keys.has(m.right) ? 1 : 0) - (keys.has(m.left) ? 1 : 0), g: keys.has(m.up) ? 1 : 0, b: keys.has(m.down) ? 1 : 0, i: keys.has(m.item), r: keys.has(m.reset) };
+  return { s: (keys.has(m.right) ? 1 : 0) - (keys.has(m.left) ? 1 : 0), g: keys.has(m.up) ? 1 : 0, b: keys.has(m.down) ? 1 : 0, i: keys.has(m.item) || tapped.has(m.item), r: keys.has(m.reset) };
 }
 
 // ---------- race setup ----------
@@ -348,7 +354,8 @@ function startRace() {
   }
   racers.forEach((r, i) => { r.place = i; });
   track.items.forEach((it) => { it.cool = 0; });
-  raceT = 0; finishCount = 0; endTimer = -1; cd = 3.5; phase = 'countdown';
+  raceT = 0; finishCount = 0; endTimer = -1; cd = 3.5; phase = 'ready';
+  racers.forEach((r) => { r.ready = !r.player; r.prevI = true; });
   show('race');
   buildHud();
   players.forEach(sendState);
@@ -377,7 +384,7 @@ function inputFor(r, dt) {
   if (r.finished || !p) return cpuInput(r, dt, r.finished);
   if (p.kind === 'kb') return kbInput(p.kb);
   if (!p.connected) return cpuInput(r, dt, true);
-  const i = { ...p.input };
+  const i = { ...p.input, i: p.input.i || !!p.tapI };
   if (p.autoGas && !i.b) i.g = 1;
   return i;
 }
@@ -620,9 +627,20 @@ function rank() {
   sorted.forEach((r, i) => { r.place = i; });
 }
 
+function allReady() { phase = 'countdown'; $('#startNow').hidden = true; beep(660, 0.2, 'square', 0.06, 990); players.forEach(sendState); }
 function step(dt) {
   track.update(dt);
-  if (phase === 'countdown') {
+  if (phase === 'ready') {
+    // everyone presses their action button to say they are ready
+    for (const r of racers) {
+      if (!r.player) continue;
+      const p = r.player;
+      const i = p.kind === 'kb' ? kbInput(p.kb).i : (p.input.i || !!p.tapI);
+      if (i && !r.prevI && !r.ready) { r.ready = true; beep(520 + 120 * r.k, 0.12, 'square', 0.06); sendState(p); }
+      r.prevI = i;
+    }
+    if (racers.every((r) => r.ready)) allReady();
+  } else if (phase === 'countdown') {
     const before = Math.ceil(cd);
     cd -= dt;
     if (Math.ceil(cd) !== before && before <= 3 && before > 0) beep(440, 0.15);
@@ -640,6 +658,8 @@ function step(dt) {
     else if (endTimer < 0 && humans.some((r) => r.finished)) endTimer = 30; // stragglers get 30 s
     if (endTimer >= 0) { endTimer -= dt; if (endTimer <= 0) showResults(); }
   } else if (phase === 'results') stepPodium(dt);
+  tapped.clear();
+  players.forEach((p) => { p.tapI = false; });
 }
 
 // ---------- visuals ----------
@@ -847,7 +867,8 @@ function updateHud(humans, R) {
     if (ib.dataset.item !== String(r.item)) { ib.dataset.item = String(r.item); ib.innerHTML = r.item ? ITEM_SVG[r.item] : ''; }
     el.querySelector('.warn').hidden = !(r.warnT > 0);
     let msg = '';
-    if (phase === 'countdown') msg = cd > 3 ? 'Get ready' : String(Math.ceil(cd));
+    if (phase === 'ready') msg = r.ready ? 'READY!' : (r.player.kind === 'kb' ? `Press ${r.player.kb ? 'Enter' : 'Space'} when ready` : 'Tap READY on your phone');
+    else if (phase === 'countdown') msg = cd > 3 ? 'Get ready' : String(Math.ceil(cd));
     else if (raceT < 0.8) msg = 'GO!';
     else if (r.finished) msg = ord(r.place + 1) + '!';
     else if (r.wrongT > 1.2) msg = 'Wrong way';
@@ -866,6 +887,7 @@ function show(which) {
   $('#hud').hidden = which !== 'race';
   $('#minimap').hidden = which !== 'race';
   $('#quit').hidden = which !== 'race';
+  $('#startNow').hidden = which !== 'race' || phase !== 'ready';
 }
 
 function showResults() {
@@ -974,6 +996,7 @@ $('#start').onclick = () => { beep(1, 0.01, 'sine', 0.0001); startRace(); };
 $('#again').onclick = () => startRace();
 $('#back').onclick = () => toLobby();
 $('#quit').onclick = () => toLobby();
+$('#startNow').onclick = () => { if (phase === 'ready') { racers.forEach((r) => { r.ready = true; }); allReady(); $('#startNow').hidden = true; } };
 $('#openGarage').onclick = () => { renderGarage(); $('#garage').showModal(); };
 $('#closeGarage').onclick = () => $('#garage').close();
 $('#carGrid').addEventListener('click', (e) => {
@@ -985,9 +1008,10 @@ $('#carGrid').addEventListener('click', (e) => {
 $('#carGrid').addEventListener('change', (e) => { const i = e.target.closest('[data-rename]'); if (i) garage.rename(i.dataset.rename, i.value); });
 async function addFiles(files) {
   for (const f of files) {
-    if (!/\.(glb|gltf)$/i.test(f.name)) { toast('Use a .glb file (in Scaniverse: Share › Export › GLB)'); continue; }
+    const buf = await f.arrayBuffer(), kind = scanKind(buf);
+    if (kind !== 'glb') { toast(scanError(kind, f.name)); continue; }
     toast(`Building ${f.name}…`);
-    try { await garage.addFromBuffer(await f.arrayBuffer(), f.name.replace(/\.(glb|gltf)$/i, '')); toast('Added to the garage'); }
+    try { await garage.addFromBuffer(buf, f.name.replace(/\.[a-z0-9-]+$/i, '') || 'My car'); toast('Added to the garage'); }
     catch (e) { console.error(e); toast('Could not read that file. Export as GLB and try again.'); }
   }
 }
@@ -1022,7 +1046,7 @@ function frame(now) {
 
 // expose for automated tests
 window.__br = {
-  get phase() { return phase; }, get cd() { return cd; }, get T() { return T; }, get racers() { return racers; }, get track() { return track; }, get rockets() { return rockets; },
+  get phase() { return phase; }, allReady() { if (phase === 'ready') { racers.forEach((r) => { r.ready = true; }); allReady(); } }, get cd() { return cd; }, get T() { return T; }, get racers() { return racers; }, get track() { return track; }, get rockets() { return rockets; },
   players, garage, riderThumbs, renderer, startRace, toLobby, loadMap, showResults, useItem, MAPS,
 };
 

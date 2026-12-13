@@ -31,7 +31,12 @@ const BASE = process.env.BASE || "http://localhost:8765/";
   await phones[0].waitForSelector('#cars button');
   console.log('cars on phone:', await phones[0].$$eval('#cars button', (b) => b.length));
   // phone 2 uploads a scan
-  await phones[1].setInputFiles('#file', process.env.GLB);
+  // a photo is refused with a clear message
+  await phones[1].setInputFiles('#file', { name: 'IMG_1758.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0]) });
+  await phones[1].waitForFunction(() => /photo/.test(document.querySelector('#upMsg').textContent));
+  console.log('photo upload message:', await phones[1].textContent('#upMsg'));
+  // a real GLB whose name has no extension (as iPhone Files sometimes gives) is accepted
+  await phones[1].setInputFiles('#file', { name: 'Scan 12-13', mimeType: 'application/octet-stream', buffer: require('fs').readFileSync(process.env.GLB) });
   for (let w = 0; w < 20; w++) { await host.waitForTimeout(3000); const m = await phones[1].textContent('#upMsg'); console.log('upMsg', m, await host.textContent('#toast')); if (/garage|fail|read|big/i.test(m)) break; } console.log(errs.join('\n'));
   console.log('upload result:', await phones[1].textContent('#upMsg'));
   await phones[0].click('#cars button:nth-child(4)');
@@ -53,6 +58,12 @@ const BASE = process.env.BASE || "http://localhost:8765/";
   await host.click('#start');
   await host.waitForTimeout(2000);
   await phones[0].screenshot({ path: OUT + '5-phone-countdown.png' });
+  await host.waitForFunction(() => window.__br.phase === 'ready', null, { timeout: 30000 });
+  await phones[0].screenshot({ path: OUT + '5b-phone-ready.png' });
+  await host.screenshot({ path: OUT + '5c-host-ready.png' });
+  for (const p of phones) { await p.waitForSelector('#item.readybtn'); await p.click('#item', { force: true }); }
+  await host.waitForFunction(() => window.__br.phase !== 'ready', null, { timeout: 30000 });
+  console.log('all phones READY -> countdown');
   await host.waitForFunction(() => window.__br.phase === 'race', null, { timeout: 90000 });
   // steer a bit on phone 0
   await host.waitForTimeout(6000);
