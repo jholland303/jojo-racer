@@ -1159,7 +1159,7 @@ window.__br = {
 (async () => {
   try { await Promise.race([document.fonts.load('40px Bangers'), new Promise((r) => setTimeout(r, 2500))]); } catch {}
   await garage.init();
-  for (const r of RIDERS) riderThumbs[r.id] = renderThumb(makeRider(r.id, 'standing'), { arrow: false, look: { pos: [2.4, 2.3, 4.4], at: [0, 1.3, 0] } });
+  for (const r of RIDERS) riderThumbs[r.id] = renderThumb(makeRider(r.id, 'standing'), { arrow: false, look: { pos: [1.3, 2.2, 3.9], at: [0, 1.45, 0] } });
   loadMap(mapId);
   $('#loading').hidden = true;
   show('lobby');
