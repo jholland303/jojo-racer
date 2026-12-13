@@ -3,6 +3,7 @@ import { hostRoom, newCode, isLocal, VERSION, scanKind, scanError } from './net.
 import { buildTrack, ROAD_W, CURB } from './track.js';
 import { MAPS, getMap } from './maps.js';
 import { Garage, CAR_LEN, renderThumb } from './cars.js';
+import { cloud, initCloud } from './cloud.js';
 import { looksLikeRecipe } from './recipe.js';
 import { RIDERS, makeRider, makeTrophy } from './riders.js';
 import { COLORS, brick, canvasTexture, skyTexture } from './bricks.js';
@@ -268,7 +269,7 @@ function onConn(conn) {
         const text = String(m.text || '').slice(0, 200000);
         garage.addRecipe(text).then((car) => {
           p.carId = car.id;
-          send(p, { t: 'up-done', carId: car.id, recipe: true });
+          send(p, { t: 'up-done', carId: car.id, recipe: true, saved: garage.saving });
           renderLobby(); sendState(p);
           toast(`${car.name} is in the garage`);
         }).catch((e) => { send(p, { t: 'recipe-err', msg: e.message || 'That car code did not work. Copy it again.' }); });
@@ -278,7 +279,7 @@ function onConn(conn) {
         // the phone's preview after an upload: turn it, brick version, clean-up on/off (own scanned car only)
         const c = garage.get(m.carId);
         if (phase !== 'lobby' || !c || c.builtin || p.carId !== c.id) break;
-        const done = () => send(p, { t: 'car-ok', carId: c.id, recipe: !!c.recipe, cleaned: !!c.cleaned, mode: c.rec.mode || 'scan', hover: !!c.obj.userData.hover });
+        const done = () => send(p, { t: 'car-ok', carId: c.id, recipe: !!c.recipe, cleaned: !!c.cleaned, mode: c.rec.mode || 'scan', hover: !!c.obj.userData.hover, saved: garage.saving });
         if (m.op === 'turn') garage.turn(c.id, m.v > 0 ? 1 : -1).then(done);
         else if (m.op === 'mode') garage.setMode(c.id, m.v).then(done);
         else if (m.op === 'clean') garage.setClean(c.id, !!m.v).then(done);
@@ -302,7 +303,7 @@ function onConn(conn) {
           toast(`Building ${u.name}…`);
           garage.addFromBuffer(all.buffer, u.name).then((car) => {
             p.carId = car.id;
-            send(p, { t: 'up-done', carId: car.id, cleaned: !!car.cleaned, floor: !!(car.cleanInfo && car.cleanInfo.floor), hover: !!car.obj.userData.hover });
+            send(p, { t: 'up-done', carId: car.id, cleaned: !!car.cleaned, floor: !!(car.cleanInfo && car.cleanInfo.floor), hover: !!car.obj.userData.hover, saved: garage.saving });
             renderLobby(); sendState(p);
             toast(`${u.name} is in the garage`);
           }).catch((e) => {
@@ -1184,15 +1185,102 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// ---------- optional login (only to save cars) ----------
+const lg = (id) => document.getElementById(id);
+function renderAcct() {
+  const on = cloud.enabled, u = cloud.user;
+  $('#acctBtn').hidden = !on;
+  $('#acctBtn').textContent = u ? '👤 Cars saved ✓' : '👤 Log in to save cars';
+  $('#acct').hidden = !on;
+  $('#acct').className = u ? 'on' : '';
+  $('#acct').innerHTML = !on ? '' : u
+    ? `<span>✅ Cars are saved to ${esc(u.email)}</span><button data-acct="out">Log out</button>`
+    : `<span>⚠️ New cars disappear when you close this page.</span><button data-acct="in">👤 Log in to save them</button>`;
+  $('#saveTip').textContent = !on ? 'Cars are saved in this browser only.' : u ? 'Cars are saved to your account.' : 'Log in to keep the cars you make.';
+}
+function lgMsg(text, err) { const m = lg('lgMsg'); m.textContent = text; m.className = err ? 'err' : ''; m.hidden = !text; }
+function openLogin(mode) {
+  const newPw = mode === 'newpw', u = cloud.user && !newPw;
+  lg('loginTitle').textContent = newPw ? 'Pick a new password' : u ? 'Saving cars' : 'Save your cars';
+  lg('loginWhy').hidden = newPw || u;
+  lg('lgEmail').parentElement.hidden = newPw || u;
+  lg('lgPwRow').hidden = u;
+  lg('lgBtns').hidden = newPw || u;
+  lg('lgNewBtns').hidden = !newPw;
+  lgMsg(u ? `Logged in as ${cloud.user.email}. Every car added on this computer is saved to this account.` : '');
+  if (u) { lg('lgNewBtns').hidden = false; lg('lgSetPw').textContent = 'Log out'; lg('lgSetPw').dataset.out = '1'; } else { lg('lgSetPw').textContent = 'Save new password'; delete lg('lgSetPw').dataset.out; }
+  if (!lg('login').open) lg('login').showModal();
+}
+async function busy(btn, fn) {
+  const was = btn.textContent; btn.disabled = true; btn.textContent = '…';
+  try { await fn(); } catch (e) { lgMsg(e.message || 'Something went wrong. Try again.', true); } finally { btn.disabled = false; btn.textContent = was; }
+}
+const creds = () => {
+  const email = lg('lgEmail').value.trim(), pw = lg('lgPw').value;
+  if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('Type your email.');
+  if (pw.length < 6) throw new Error('The password needs at least 6 letters or numbers.');
+  return [email, pw];
+};
+$('#acctBtn').onclick = () => openLogin();
+$('#acct').addEventListener('click', (e) => { const b = e.target.closest('[data-acct]'); if (!b) return; if (b.dataset.acct === 'in') openLogin(); else logOut(); });
+lg('closeLogin').onclick = () => lg('login').close();
+lg('loginForm').addEventListener('submit', (e) => { e.preventDefault(); busy(lg('lgIn'), async () => { await cloud.signIn(...creds()); }); });
+lg('lgUp').onclick = () => busy(lg('lgUp'), async () => {
+  const r = await cloud.signUp(...creds());
+  if (r.needsConfirm) lgMsg('Almost done! Open the email we just sent and tap the link. It brings you back here, logged in.');
+});
+lg('lgForgot').onclick = () => busy(lg('lgForgot'), async () => {
+  const email = lg('lgEmail').value.trim();
+  if (!email) throw new Error('Type your email first.');
+  await cloud.reset(email);
+  lgMsg('We sent you an email with a link to pick a new password.');
+});
+lg('lgSetPw').onclick = () => {
+  if (lg('lgSetPw').dataset.out) { logOut(); lg('login').close(); return; }
+  busy(lg('lgSetPw'), async () => {
+    const pw = lg('lgPw').value;
+    if (pw.length < 6) throw new Error('The password needs at least 6 letters or numbers.');
+    await cloud.setPassword(pw); cloud.recovery = false; lgMsg('New password saved ✓'); setTimeout(() => lg('login').close(), 1200);
+  });
+};
+function logOut() {
+  if (!confirm('Log out? Cars saved to the account leave this computer until you log in again.')) return;
+  cloud.signOut();
+}
+let acctUser = null;
+cloud.onAuth(async (u) => {
+  renderAcct();
+  if (cloud.recovery) { openLogin('newpw'); return; }
+  const id = u && u.id;
+  if (id === acctUser) return;
+  acctUser = id;
+  if (u) {
+    if (lg('login').open) lg('login').close();
+    toast('Logged in. Loading your cars…');
+    const r = await garage.loggedIn();
+    toast(`Logged in ✓ ${r.loaded ? `${r.loaded} saved car${r.loaded > 1 ? 's' : ''} loaded` : ''}${r.moved ? `${r.loaded ? ', ' : ''}${r.moved} car${r.moved > 1 ? 's' : ''} saved` : ''}`.trim());
+  } else {
+    garage.loggedOut();
+    toast('Logged out');
+  }
+  // anyone driving a car that just left goes back to a built-in one
+  for (const p of players) if (p.carId && !garage.get(p.carId)) p.carId = garage.cars[0].id;
+  renderLobby(); broadcast({ t: 'cars', cars: carList() });
+});
+garage.onSaveError = () => toast('Could not save to the account just now. The car is kept on this page.');
+
 // expose for automated tests
 window.__br = {
   get phase() { return phase; }, allReady() { if (phase === 'ready') { racers.forEach((r) => { r.ready = true; }); allReady(); } }, get cd() { return cd; }, get T() { return T; }, get racers() { return racers; }, get track() { return track; }, get rockets() { return rockets; },
-  players, garage, riderThumbs, renderer, startRace, toLobby, loadMap, showResults, useItem, MAPS,
+  players, garage, cloud, riderThumbs, renderer, startRace, toLobby, loadMap, showResults, useItem, MAPS,
 };
 
 (async () => {
   try { await Promise.race([document.fonts.load('40px Bangers'), new Promise((r) => setTimeout(r, 2500))]); } catch {}
+  await initCloud();
   await garage.init();
+  acctUser = cloud.user && cloud.user.id;
+  renderAcct();
   for (const r of RIDERS) riderThumbs[r.id] = renderThumb(makeRider(r.id, 'standing'), { arrow: false, look: { pos: [1.3, 2.2, 3.9], at: [0, 1.45, 0] } });
   loadMap(mapId);
   $('#loading').hidden = true;

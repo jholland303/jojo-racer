@@ -39,6 +39,17 @@ Open http://localhost:8765/?local for the TV page and http://localhost:8765/play
 - **GitHub Pages:** Settings › Pages › Source: **GitHub Actions**. The included workflow (`.github/workflows/pages.yml`) publishes `site/` on every push to `main`.
 - **Cloudflare Pages:** Workers & Pages › Create › Pages › Connect to Git › pick this repo › Build command: none › Output directory: `site`.
 
+## Saving cars (optional login)
+Logins are only needed to keep cars. One grown-up account on the big-screen computer saves the whole family's garage
+(Supabase email + password). Logged out, cars made on that page are kept until the tab closes. On login, cars already on
+the computer move into the account. Logged in, every new car is saved to the account and loads on any computer.
+With `site/js/config.js` empty there are no logins and cars stay in that browser, as before.
+
+Setup (once): create a free project at supabase.com, run `supabase/setup.sql` in its SQL Editor, set Authentication ›
+URL Configuration › Site URL to the game's address, and put the Project URL and anon (publishable) key in
+`site/js/config.js`. Both are public by design; row-level security keeps each account's cars private.
+Test without Supabase: add `&mockcloud` to the host URL (any email, password `racer123`), or run `node tests/login.js`.
+
 ## Make your own car
 On the phone tap **Make my own car**. Two ways:
 

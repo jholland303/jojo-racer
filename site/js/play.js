@@ -339,7 +339,8 @@ function paintPreview() {
   $('#pvClean').setAttribute('aria-pressed', !!pv.cleaned);
   $('#pvMsg').textContent = pv.recipe ? 'Built from your car code! 🧱'
     : pv.hover ? 'It floats! 🛸 It was off the ground when you scanned it, so it hovers in the race.'
-    : pv.cleaned ? (pv.floor ? 'We cut away the floor and loose bits ✨' : 'We tidied up loose bits ✨') : 'Here is your car!';
+    : pv.cleaned ? (pv.floor ? 'We cut away the floor and loose bits ✨' : 'We tidied up loose bits ✨') : 'Here is your car!'
+  $('#pvSave').hidden = pv.saved !== false;
 }
 $('#preview').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-op]'); if (!b || !conn || !pv) return;

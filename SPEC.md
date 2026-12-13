@@ -55,7 +55,7 @@ iPhone (play.html) ──┘                                  runs the whole gam
 | host→phone | `buzz` | flash the screen (got hit) |
 | phone→host | `recipe` | `text` — an AI car code (JSON, may be wrapped in chat text); host answers `up-done` (`recipe:true`) or `recipe-err` |
 | host→phone | `recipe-err` | `msg` — kid-friendly reason the car code did not work |
-| host→phone | `up-done` / `up-err` | `carId` / `msg` |
+| host→phone | `up-done` / `up-err` | `carId` / `msg`; `up-done` and `car-ok` carry `saved` (false = only kept until the big screen closes) |
 
 Host messages are validated and clamped. Names are escaped before going into the page.
 

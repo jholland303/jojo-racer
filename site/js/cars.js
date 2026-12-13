@@ -1,3 +1,4 @@
+import { cloud } from './cloud.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
@@ -649,6 +650,9 @@ async function tx(mode, fn) {
 const dbAll = () => tx('readonly', (s) => s.getAll());
 const dbPut = (rec) => tx('readwrite', (s) => s.put(rec));
 const dbDel = (id) => tx('readwrite', (s) => s.delete(id));
+// with logins switched on, cars added while logged out only last for this browser tab (survive a reload, gone when it closes)
+const SESSION = sessionStorage.getItem('jr-session') || Math.random().toString(36).slice(2);
+sessionStorage.setItem('jr-session', SESSION);
 
 // ---------- thumbnails ----------
 let th;
@@ -685,18 +689,59 @@ export function renderThumb(obj, opt = {}) {
 
 // ---------- registry ----------
 export class Garage {
-  constructor() { this.cars = []; this.onChange = () => {}; }
+  constructor() { this.cars = []; this.onChange = () => {}; this.onSaveError = () => {}; }
 
   async init() {
     for (const b of BUILTINS) {
       const { obj, seat } = makeBrickCar(b);
       this.cars.push({ ...b, builtin: true, obj, seat, thumb: renderThumb(obj) });
     }
-    const saved = (await dbAll()) || [];
+    let saved = (await dbAll()) || [];
+    if (cloud.enabled) {
+      // drop cars from tabs that were closed (cars saved before logins existed have no session and are kept until they move to an account)
+      // (another tab may still be open, so only clear them out after a day)
+      for (const r of saved) if (r.session && r.session !== SESSION && Date.now() - r.createdAt > 864e5) dbDel(r.id);
+      saved = saved.filter((r) => !r.session || r.session === SESSION);
+    }
     saved.sort((a, b) => a.createdAt - b.createdAt);
     for (const rec of saved) {
       try { await this._addScan(rec); } catch (e) { console.warn('could not load saved car', rec.name, e); }
     }
+    if (cloud.user) await this.loggedIn();
+  }
+  // true when the cars added now are kept after this tab closes
+  get saving() { return !cloud.enabled || !!cloud.user; }
+  async _save(rec) {
+    if (cloud.user) {
+      try { await cloud.put(rec); return; } catch (e) { console.warn('cloud save failed', e); this.onSaveError(e); }
+    }
+    if (cloud.enabled) rec.session = rec.session || SESSION;
+    await dbPut(rec);
+  }
+  async _del(rec) {
+    if (rec.cloud && cloud.user) { try { await cloud.del(rec); } catch (e) { console.warn(e); } }
+    await dbDel(rec.id);
+  }
+  // after logging in: move this computer's cars into the account, then load the account's cars
+  async loggedIn() {
+    let moved = 0;
+    for (const c of this.cars.filter((c) => !c.builtin && !c.rec.cloud)) {
+      try { delete c.rec.session; await cloud.put(c.rec); await dbDel(c.rec.id); moved++; } catch (e) { console.warn('could not move car to account', c.name, e); }
+    }
+    let recs = [];
+    try { recs = await cloud.list(); } catch (e) { console.warn('could not load account cars', e); this.onSaveError(e); }
+    let loaded = 0;
+    for (const rec of recs) {
+      if (this.get(rec.id)) continue;
+      try { await this._addScan(rec); loaded++; } catch (e) { console.warn('could not load account car', rec.name, e); }
+    }
+    this.onChange();
+    return { moved, loaded };
+  }
+  // after logging out: the account's cars leave this computer
+  loggedOut() {
+    this.cars = this.cars.filter((c) => c.builtin || !c.rec.cloud);
+    this.onChange();
   }
 
   async _addScan(rec) {
@@ -723,7 +768,7 @@ export class Garage {
     const r = parseRecipe(text); // throws a kid-friendly message if the code is broken
     const rec = { id: 'r-' + Date.now().toString(36), kind: 'recipe', name: r.name, text, frontYaw: 0, createdAt: Date.now() };
     const car = this._addRecipe(rec);
-    await dbPut(rec);
+    await this._save(rec);
     this.onChange();
     return car;
   }
@@ -759,7 +804,7 @@ export class Garage {
   async addFromBuffer(buffer, name) {
     const rec = { id: 's-' + Date.now().toString(36), name: (name || 'My car').slice(0, 20), buffer, frontYaw: null, mode: 'scan', createdAt: Date.now() };
     const car = await this._addScan(rec);
-    await dbPut(rec);
+    await this._save(rec);
     this.onChange();
     return car;
   }
@@ -769,7 +814,7 @@ export class Garage {
     if (!c || c.builtin) return;
     c.rec.frontYaw = (c.rec.frontYaw + dir * Math.PI / 2 + Math.PI * 2) % (Math.PI * 2);
     this._build(c);
-    await dbPut(c.rec);
+    await this._save(c.rec);
     this.onChange();
   }
   // 'scan' or 'brick'
@@ -778,7 +823,7 @@ export class Garage {
     if (!c || c.builtin || c.recipe || c.rec.mode === mode) return;
     c.rec.mode = mode === 'brick' ? 'brick' : 'scan';
     this._build(c);
-    await dbPut(c.rec);
+    await this._save(c.rec);
     this.onChange();
   }
   // turn the automatic clean-up off if it cut away too much
@@ -787,21 +832,21 @@ export class Garage {
     if (!c || c.builtin || c.recipe) return;
     c.rec.clean = !!on;
     this._prepare(c); await lighten(c.root); this._build(c);
-    await dbPut(c.rec);
+    await this._save(c.rec);
     this.onChange();
   }
   async rename(id, name) {
     const c = this.get(id);
     if (!c || c.builtin) return;
     c.name = c.rec.name = name.slice(0, 20) || 'My car';
-    await dbPut(c.rec);
+    await this._save(c.rec);
     this.onChange();
   }
   async remove(id) {
     const i = this.cars.findIndex((c) => c.id === id);
     if (i < 0 || this.cars[i].builtin) return;
-    this.cars.splice(i, 1);
-    await dbDel(id);
+    const [c] = this.cars.splice(i, 1);
+    await this._del(c.rec);
     this.onChange();
   }
   get(id) { return this.cars.find((c) => c.id === id); }
