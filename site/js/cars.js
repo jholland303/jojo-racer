@@ -331,6 +331,20 @@ const denaliBadge = () => print('dbadge', 256, 64, (x, w, h) => {
 });
 
 // ---- shared finishes
+const padreSign = () => print('padre', 512, 96, (x, w, h) => {
+  x.fillStyle = '#1f6fd1'; rr(x, 4, 4, w - 8, h - 8, 18); x.fill();
+  x.font = `900 62px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillText('PADRE ☀', w / 2, h / 2 + 3);
+}, { solid: true });
+const falconTop = () => print('falcontop', 512, 512, (x, w, h) => {
+  const c = w / 2;
+  x.fillStyle = '#c9ccd0'; x.fillRect(0, 0, w, h);
+  x.strokeStyle = 'rgba(60,64,70,.55)'; x.lineWidth = 5;
+  for (const r of [70, 150, 235]) { x.beginPath(); x.arc(c, c, r, 0, TAU); x.stroke(); }
+  for (let i = 0; i < 16; i++) { const a = i * TAU / 16; x.beginPath(); x.moveTo(c + Math.cos(a) * 70, c + Math.sin(a) * 70); x.lineTo(c + Math.cos(a) * 250, c + Math.sin(a) * 250); x.stroke(); }
+  x.fillStyle = 'rgba(70,74,80,.55)';
+  for (const [a, r, s] of [[0.4, 190, 46], [1.3, 110, 34], [2.2, 200, 52], [3.5, 120, 40], [4.4, 195, 44], [5.3, 170, 36], [5.9, 105, 28], [2.9, 215, 30]]) x.fillRect(c + Math.cos(a) * r - s / 2, c + Math.sin(a) * r - s / 2, s, s * 0.7);
+  x.fillStyle = 'rgba(180,70,40,.5)'; x.fillRect(c + 120, c - 40, 60, 26); x.fillRect(c - 190, c + 60, 44, 22);
+}, { solid: true });
 const DARK = () => plastic(0x23262b, { roughness: 0.6 });
 const CHROME = () => plastic(0xe8ebf0, { roughness: 0.14, metalness: 0.3 });
 const GLASS = () => plastic(0x2a3a4c, { roughness: 0.04, metalness: 0.35 });
@@ -346,6 +360,8 @@ const BUILTINS = [
   { id: 'b-buggy', name: 'Sunny Buggy', color: COLORS.yellow, style: 'buggy', stats: { speed: 1.0, turn: 1.01 } },
   { id: 'b-box', name: 'Bobcat', color: COLORS.white, style: 'bobcat', stats: { speed: 0.95, turn: 1.06 } },
   { id: 'b-machine', name: 'Black Denali', color: 0x0d0d10, style: 'denali', stats: { speed: 1.03, turn: 0.97 } },
+  { id: 'b-padre', name: 'Padre Cart', color: 0x1f6fd1, style: 'padre', stats: { speed: 0.97, turn: 1.04 } },
+  { id: 'b-falcon', name: 'Millennium Falcon', color: 0xc9ccd0, style: 'falcon', stats: { speed: 1.05, turn: 0.96 } },
 ];
 
 const STYLES = {
@@ -512,6 +528,92 @@ const STYLES = {
     return { y: 1.62, z: -0.2 };
   },
 
+  // Blue stretch golf cart from South Padre: five benches, white canopy, flashing red and blue roof lights.
+  padre(K, color) {
+    const blue = plastic(color, { roughness: 0.25 }), white = plastic(0xf2f2ee, { roughness: 0.35 }), cream = plastic(0xe9e4d6, { roughness: 0.5 });
+    const deck = plastic(0xb8bec4, { roughness: 0.3, metalness: 0.4 }), blk = DARK(), gl = plastic(0xbfe3ff, { transparent: true, opacity: 0.35, roughness: 0.05 });
+    const r = 0.42, X = 0.98, Zf = 1.55, Zr = -1.62;
+    // nose and front fenders
+    K.prism(blue, [[1.15, 0.36], [2.12, 0.36], [2.2, 0.5], [2.2, 0.78], [2.05, 0.98], [1.6, 1.08], [1.15, 1.08]], 1.86);
+    K.box(blk, 1.7, 0.2, 0.12, 0, 0.42, 2.17);                                         // bumper
+    // long diamond-plate deck on a blue frame
+    K.box(blue, 1.9, 0.2, 3.5, 0, 0.42, -0.5);
+    K.box(deck, 1.8, 0.05, 3.5, 0, 0.545, -0.5);
+    // benches: driver row then three rows facing forward, last row faces back
+    const bench = (z, back) => {
+      K.box(blue, 1.56, 0.36, 0.5, 0, 0.75, z);                                         // seat base
+      K.box(cream, 1.64, 0.16, 0.56, 0, 1.0, z);                                        // cushion
+      K.box(cream, 1.64, 0.5, 0.14, 0, 1.36, z + (back ? 0.24 : -0.24), back ? 0.12 : -0.12);
+      for (const s of [-1, 1]) K.beam(blk, [s * 0.86, 1.08, z - 0.22], [s * 0.86, 1.08, z + 0.22], 0.07);   // armrests
+    };
+    bench(0.78, false); bench(0.02, false); bench(-0.74, false); bench(-1.5, false); bench(-1.86, true);
+    // steering wheel and dash
+    K.box(blk, 1.6, 0.22, 0.2, 0, 1.16, 1.18);
+    K.beam(blk, [0.38, 1.18, 1.12], [0.38, 1.48, 0.98], 0.06, true);
+    K.put(cached('cartwheel', () => new THREE.TorusGeometry(0.2, 0.035, 6, 16)), blk, 0.38, 1.5, 0.96, -1.1);
+    // canopy on poles, windshield in front
+    for (const s of [-1, 1]) {
+      K.beam(white, [s * 0.86, 1.1, 1.28], [s * 0.86, 2.5, 1.2], 0.08, true);
+      K.beam(white, [s * 0.86, 1.1, -2.05], [s * 0.86, 2.5, -2.05], 0.08, true);
+      K.beam(white, [s * 0.86, 1.15, -0.36], [s * 0.86, 2.5, -0.36], 0.06, true);
+      K.put(ball(0.12), LAMP(), s * 0.6, 0.86, 2.16, 0, 0, 0, [1.4, 0.8, 0.5]);       // headlights
+      K.box(TAIL(), 0.2, 0.12, 0.04, s * 0.7, 0.42, -2.26);
+    }
+    K.box(gl, 1.68, 0.9, 0.03, 0, 1.68, 1.26, -0.06);
+    K.box(white, 1.95, 0.1, 3.62, 0, 2.56, -0.4);                                       // roof
+    K.box(white, 2.02, 0.07, 3.7, 0, 2.49, -0.4);
+    K.decal(padreSign(), 1.5, 0.28, [0, 2.53, 1.45], [0, 0, 1], [1, 0, 0]);
+    K.studs(white, [-0.6, 0, 0.6], [-1.6, -0.4, 0.8], 2.61);
+    K.box(blk, 0.9, 0.08, 0.26, 0, 2.65, 1.0);                                          // light bar base
+    K.wheels(mkWheel(r, 0.36, 0x2a2d31, { tread: 8, bars: 5, barT: 0.18, rimR: 0.6 }), X, [Zf, Zr]);
+    const g = K.g;
+    // flashing lights: userData.flash = 0 or 1, the game swaps them a few times a second
+    const lamp = (col, x, y, z, ph, sx = 0.34) => {
+      const m = new THREE.Mesh(cbox(sx, 0.16, 0.2), plastic(col, { emissive: col, emissiveIntensity: 1.4 }));
+      m.position.set(x, y, z); m.userData.flash = ph; g.add(m);
+      const off = new THREE.Mesh(cbox(sx * 0.98, 0.15, 0.19), plastic(col, { roughness: 0.3, transparent: true, opacity: 0.55 }));
+      off.position.set(x, y, z); off.userData.flash = 1 - ph; g.add(off);
+    };
+    lamp(0xff2020, -0.22, 2.77, 1.0, 0); lamp(0x2060ff, 0.22, 2.77, 1.0, 1);
+    lamp(0xff2020, -0.6, 0.8, 2.15, 1, 0.16); lamp(0x2060ff, 0.6, 0.8, 2.15, 0, 0.16);     // grille flashers
+    lamp(0xffb000, -0.85, 2.44, -2.12, 0, 0.18); lamp(0xffb000, 0.85, 2.44, -2.12, 1, 0.18); // rear corner flashers
+    return { y: 1.28, z: 0.76 };
+  },
+
+  // The Millennium Falcon: saucer hull, front mandibles, side cockpit, radar dish, blue engine glow. Floats.
+  falcon(K, color) {
+    const hull = plastic(color, { roughness: 0.45 }), dark = plastic(0x6c7076, { roughness: 0.5 }), glow = plastic(0x9fdcff, { emissive: 0x5cc8ff, emissiveIntensity: 1.6 });
+    const R = 1.72, cz = -0.48, base = 0.62;
+    const prof = [[0, base], [0.9, base + 0.02], [R - 0.2, base + 0.12], [R, base + 0.3], [R + 0.02, base + 0.42], [R - 0.12, base + 0.56], [0.9, base + 0.8], [0.45, base + 0.86], [0, base + 0.88]];
+    K.put(cached('falconhull', () => {
+      const g = flat(new THREE.LatheGeometry(prof.map((p) => new THREE.Vector2(p[0], p[1])), 40)), pos = g.attributes.position, uv = g.attributes.uv;
+      for (let i = 0; i < pos.count; i++) uv.setXY(i, 0.5 + pos.getX(i) / (2 * R + 0.2), 0.5 - pos.getZ(i) / (2 * R + 0.2));   // panel lines seen from above
+      return g;
+    }), new THREE.MeshStandardMaterial({ map: falconTop().map, roughness: 0.45 }), 0, 0, cz);
+    // mandibles with the loading slot between them
+    for (const s of [-1, 1]) {
+      K.prism(hull, [[0.6, base + 0.2], [2.2, base + 0.26], [2.2, base + 0.5], [0.6, base + 0.62]], 0.62, s * 0.62);
+      K.box(dark, 0.2, 0.06, 1.0, s * 0.62, base + 0.6, 1.5);
+      K.box(dark, 0.5, 0.18, 0.1, s * 0.62, base + 0.38, 2.2);
+    }
+    K.box(dark, 0.62, 0.3, 0.5, 0, base + 0.42, 0.95);                                  // back of the slot
+    // cockpit tube on the right (starboard), open at the top for the pilot
+    K.put(cyl(0.42, 0.42, 1.3, 16), hull, -1.38, base + 0.48, 0.55, Math.PI / 2);
+    K.put(cyl(0.2, 0.42, 0.5, 16), hull, -1.38, base + 0.48, 1.45, Math.PI / 2);
+    K.put(cyl(0.2, 0.2, 0.06, 16), GLASS(), -1.38, base + 0.48, 1.72, Math.PI / 2);
+    K.beam(hull, [-0.9, base + 0.45, 0.2], [-1.38, base + 0.48, 0.55], 0.3);
+    // radar dish and top turret
+    K.put(cyl(0.06, 0.06, 0.3, 8), dark, 0.62, base + 0.95, 0.3);
+    K.put(cached('dish', () => new THREE.SphereGeometry(0.42, 16, 8, 0, TAU, 0, 0.9)), plastic(0xe2e4e6, { roughness: 0.35, side: THREE.DoubleSide }), 0.62, base + 1.18, 0.3, -0.5);
+    K.put(cyl(0.3, 0.36, 0.16, 16), dark, 0, base + 0.95, cz);
+    K.box(dark, 0.8, 0.07, 0.08, 0, base + 1.06, cz + 0.12); K.box(dark, 0.8, 0.07, 0.08, 0, base + 1.06, cz - 0.12);
+    // engine glow across the back and a repulsor glow underneath
+    K.put(flat(new THREE.CylinderGeometry(R + 0.03, R + 0.03, 0.18, 30, 1, true, Math.PI * 0.68, Math.PI * 0.64)), glow, 0, base + 0.42, cz);
+    K.put(cyl(0.9, 0.9, 0.03, 24), glow, 0, base - 0.02, cz);
+    K.studs(hull, [-0.9, 0.9], [cz - 0.8, cz + 0.8], base + 0.6);
+    return { y: base + 0.75, z: 0.45, x: -1.38, hover: true };
+  },
+
   // Full-size black SUV: chrome grille and trim, tinted glass, LED lamps, open sunroof for the driver.
   denali(K, color) {
     const blk = plastic(color, { roughness: 0.1 }), chr = CHROME(), gl = GLASS(), led = LED();
@@ -559,7 +661,9 @@ const STYLES = {
 function makeBrickCar({ color, style }) {
   const K = kit();
   const seat = (STYLES[style] || STYLES.stock)(K, color);
-  return { obj: K.done(), seat };
+  const obj = K.done();
+  if (seat.hover) obj.userData.hover = true;
+  return { obj, seat };
 }
 
 // ---------- scans ----------

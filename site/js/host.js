@@ -373,7 +373,7 @@ function makeRacer(k, { player, carId, riderId, color, name, cpu }) {
   const fig = makeRider(riderId, 'seated');
   fig.scale.multiplyScalar(RIDER_SCALE);
   const seat = car.seat || { y: 1.6, z: -0.4 };
-  fig.position.set(0, seat.y - 1.0, seat.z);
+  fig.position.set(seat.x || 0, seat.y - 1.0, seat.z);
   pivot.add(fig);
   // own materials so a star can make this car see-through
   const mats = [];
@@ -399,12 +399,13 @@ function makeRacer(k, { player, carId, riderId, color, name, cpu }) {
     tag.position.y = 5.6; tag.layers.set(k + 1); g.add(tag);
   }
   const wheels = [];
-  model.traverse((o) => { if (o.userData.wheel) wheels.push(o); });
+  const flashers = [];
+  model.traverse((o) => { if (o.userData.wheel) wheels.push(o); if (o.userData.flash !== undefined) flashers.push(o); });
   const hoverModel = car.obj.userData.hover ? model : null;
   scene.add(g);
   const gs = track.gridSlot(k);
   return {
-    k, player, cpu, name, color, carId: car.id, riderId, g, pivot, fig, mats, shield, aura, flames, wheels, hoverModel, stats: car.stats || { speed: 1, turn: 1 },
+    k, player, cpu, name, color, carId: car.id, riderId, g, pivot, fig, mats, shield, aura, flames, wheels, flashers, hoverModel, stats: car.stats || { speed: 1, turn: 1 },
     x: gs.pos.x, z: gs.pos.z, y: track.gy[gs.i], vy: 0, air: false, h: gs.yaw, md: gs.yaw, v: 0, idx: gs.i, dist: gs.i - track.N, place: k,
     item: null, boost: 0, spin: 0, shieldT: 0, starT: 0, warnT: 0, wrongT: 0, fallT: 0, finished: false, finishTime: 0, finishOrder: 0,
     prevI: false, prevR: false, lane: (Math.random() * 2 - 1) * 5, laneT: 0, itemT: 1 + Math.random() * 2,
@@ -808,6 +809,7 @@ function updateVisuals(dt, t) {
     r.flames.visible = r.boost > 0;
     r.flames.scale.setScalar(0.8 + Math.random() * 0.4);
     for (const w of r.wheels) w.rotation.x += r.v * dt / 0.6;
+    if (r.flashers.length) { const ph = Math.floor(t * 5) % 2; for (const f of r.flashers) f.visible = f.userData.flash === ph; }
     if (r.hoverModel) r.pivot.position.y = 0.14 * Math.sin(t * 3 + r.k); // floats: car and rider bob together
     if (r.fig.userData.arms) r.fig.userData.arms.forEach((a, i) => { a.rotation.x = -0.9 + (r.air ? -1.2 : 0) + (r.spin > 0 ? Math.sin(t * 30 + i) * 0.8 : 0); });
   }
