@@ -56,7 +56,7 @@ function connect() {
     onError: (type) => {
       $('#joinBtn').disabled = false; $('#joinBtn').textContent = 'Join race';
       if (wantJoined) { clearTimeout(retryT); retryT = setTimeout(connect, 2500); return; }
-      err(type === 'peer-unavailable' ? 'No game with that code. Check the big screen.' : 'Could not connect. Check the phone is on the same Wi-Fi with internet, then try again.');
+      err(type === 'peer-unavailable' ? 'No game with that code. Check the big screen.' : 'Could not reach the big screen. Turn off any VPN on this phone and the big-screen computer, then try again.');
     },
   });
 }
