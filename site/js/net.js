@@ -25,6 +25,14 @@ function wrapPeer(dc) {
   return c;
 }
 
+// Direct Wi-Fi first; if the network blocks device-to-device traffic, fall back to public relay (TURN) servers.
+const ICE = { iceServers: [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443?transport=tcp', 'turns:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' },
+  { urls: ['turn:freestun.net:3478', 'turns:freestun.net:5349'], username: 'free', credential: 'free' },
+] };
+
 // ---------- host ----------
 export function hostRoom(code, { onReady, onConn, onError }) {
   if (isLocal) {
@@ -45,7 +53,7 @@ export function hostRoom(code, { onReady, onConn, onError }) {
     setTimeout(onReady, 0);
     return { destroy: () => ch.close() };
   }
-  const peer = new Peer(PREFIX + code, { debug: 1 });
+  const peer = new Peer(PREFIX + code, { debug: 1, config: ICE });
   peer.on('open', () => onReady());
   peer.on('connection', (dc) => dc.on('open', () => onConn(wrapPeer(dc))));
   peer.on('disconnected', () => { try { peer.reconnect(); } catch {} });
@@ -73,7 +81,7 @@ export function joinRoom(code, { onOpen, onError }) {
     c.buffered = () => 0;
     return c;
   }
-  const peer = new Peer({ debug: 1 });
+  const peer = new Peer({ debug: 1, config: ICE });
   let done = false;
   peer.on('open', () => {
     const dc = peer.connect(PREFIX + code, { reliable: true, serialization: 'binary' });
@@ -91,7 +99,7 @@ export function newCode() {
 }
 
 // Bump on every release: phones running an older page reload themselves.
-export const VERSION = '2026-12-18a';
+export const VERSION = '2026-12-18b';
 
 // What kind of 3D file is this? Checks the first bytes, not the name (iPhone file names are unreliable).
 export function scanKind(buf) {
