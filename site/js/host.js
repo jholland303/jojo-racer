@@ -1346,6 +1346,15 @@ function logOut() {
   cloud.signOut();
 }
 let acctUser = null;
+// ?aitest: one real AI designer request with this login; the result goes in the tab title
+async function aiSelfTest() {
+  document.title = 'AITEST: running…';
+  try {
+    const r = await cloud.aiChat({ messages: [{ role: 'user', text: 'a blue race car with big wheels' }] });
+    document.title = `AITEST: OK ${r && r.car ? 'car=' + (r.car.name || 'yes') : 'no car'} | ${String((r && r.say) || '').slice(0, 80)}`;
+  } catch (e) { document.title = 'AITEST: FAIL ' + e.message; }
+}
+
 cloud.onAuth(async (u) => {
   renderAcct();
   if (cloud.recovery) { openLogin('newpw'); return; }
@@ -1360,6 +1369,7 @@ cloud.onAuth(async (u) => {
       toast('Logged in. Loading your cars…');
       const r = await garage.loggedIn();
       await loadPacks();
+      if (new URLSearchParams(location.search).has('aitest')) aiSelfTest();
       toast(`Logged in ✓ ${r.loaded ? `${r.loaded} saved car${r.loaded > 1 ? 's' : ''} loaded` : ''}${r.moved ? `${r.loaded ? ', ' : ''}${r.moved} car${r.moved > 1 ? 's' : ''} saved` : ''}`.trim());
     }
   } else {
