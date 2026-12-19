@@ -15,7 +15,7 @@ Maps: **Spider City NYC** (night city, Brooklyn Bridge, Statue of Liberty, Empir
 
 Riders: Jojo (main character), Dingo, Barry, No No, G, Quack Quack, Baby. Built-in cars: Red Racer, Tow Truck, Sunny Buggy, Skid Steer, Big Black SUV and Padre Cart (stretch golf cart, flashing lights). More riders and cars can come from a *pack* (below).
 
-**Rewards:** racers start with 4 riders (Jojo, Dingo, Barry, No No) and 4 cars (Red Racer, Tow Truck, Sunny Buggy, Skid Steer). Every finished race unlocks the next rider or car, and the first race unlocks two. Locked ones show as dark silhouettes on the phones. Cars the kids make are always open. A pack can mark one rider or car `finale: true` to make it the last reward. ⚙️ Grown-ups can unlock everything or start the rewards over. Progress is saved in the big screen's browser (`site/js/unlocks.js`).
+**Rewards:** racers start with 5 riders (Jojo, Dingo, Barry, No No, G) and 4 cars (Red Racer, Tow Truck, Sunny Buggy, Skid Steer). Every finished race unlocks the next rider or car, and the first race unlocks two. Locked ones show as dark silhouettes on the phones. Cars the kids make are always open. A pack can mark one rider or car `finale: true` to make it the last reward. ⚙️ Grown-ups can unlock everything or start the rewards over. Progress is saved in the big screen's browser (`site/js/unlocks.js`).
 
 Mystery bricks: Turbo, Brick (drop behind you), Shield, **Rocket** (40% chance, chases the racer one place ahead) and **Star** (last place only: faster, see-through, can't be hit, spins out anyone it touches). Driving through a mystery brick while holding an item leaves it for someone else. The winner gets a trophy on the podium.
 

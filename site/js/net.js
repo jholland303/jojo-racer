@@ -99,7 +99,7 @@ export function newCode() {
 }
 
 // Bump on every release: phones running an older page reload themselves.
-export const VERSION = '2026-12-19a';
+export const VERSION = '2026-12-19b';
 
 // What kind of 3D file is this? Checks the first bytes, not the name (iPhone file names are unreliable).
 export function scanKind(buf) {

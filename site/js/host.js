@@ -1418,7 +1418,7 @@ $('#adultsBtn').onclick = () => { members = null; renderAdults(); $('#adults').s
 $('#closeAdults').onclick = () => $('#adults').close();
 function rewardsChanged() { fixPicks(); broadcast({ t: 'riders', riders: riderList() }); broadcast({ t: 'cars', cars: carList() }); players.forEach(sendState); renderLobby(); renderAdults(); }
 $('#rwAll').onclick = () => { progress.setAll(!progress.all); rewardsChanged(); };
-$('#rwReset').onclick = () => { if (confirm('Start the rewards over? Everyone goes back to the 4 starting racers and 4 starting cars.')) { progress.reset(); rewardsChanged(); } };
+$('#rwReset').onclick = () => { if (confirm('Start the rewards over? Everyone goes back to the 5 starting racers and 4 starting cars.')) { progress.reset(); rewardsChanged(); } };
 $('#adults').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.ad === 'in') { $('#adults').close(); openLogin(); }

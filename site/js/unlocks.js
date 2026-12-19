@@ -1,9 +1,9 @@
-// Rewards. Racers start with 4 riders and 4 cars; every finished race unlocks the next one
+// Rewards. Racers start with 5 riders and 4 cars; every finished race unlocks the next one
 // (the very first race unlocks two). Cars and riders take turns; one marked `finale` is always last.
 // Progress is kept in this browser (the big screen). Cars the kids make are never locked.
 import { RIDERS } from './riders.js';
 
-export const START_RIDERS = ['jojo', 'dingo', 'barry', 'nono'];
+export const START_RIDERS = ['jojo', 'dingo', 'barry', 'nono', 'g'];
 export const START_CARS = ['b-racer', 'b-towtruck', 'b-buggy', 'b-skid']; // a pack car that `replaces` one of these starts open too
 
 const KEY = 'jr-unlocks';
