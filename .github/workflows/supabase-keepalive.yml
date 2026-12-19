@@ -1,0 +1,26 @@
+# Keeps a free Supabase project awake: free projects pause after about a week with no activity.
+# Reads the public URL and publishable key from site/js/config.js and makes one tiny database read.
+# Does nothing while config.js is empty (logins not set up), so forks are unaffected.
+name: Supabase keep-alive
+on:
+  schedule:
+    - cron: '17 15 */3 * *'   # every 3 days (a weekly ping could land just past the 7-day limit)
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: site/js/config.js
+          sparse-checkout-cone-mode: false
+      - name: Ping
+        run: |
+          URL=$(sed -n "s/^export const SUPABASE_URL = '\(.*\)';.*/\1/p" site/js/config.js)
+          KEY=$(sed -n "s/^export const SUPABASE_KEY = '\(.*\)';.*/\1/p" site/js/config.js)
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "Logins not set up yet; nothing to ping."; exit 0; fi
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/rest/v1/family_pack?select=id&limit=1" -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+          echo "Supabase answered $code"
+          [ "$code" = 200 ] || { echo "::error::Supabase did not answer 200 (paused?). Restore it in the dashboard."; exit 1; }
