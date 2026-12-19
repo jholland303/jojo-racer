@@ -55,7 +55,7 @@ label.tick{display:block;margin-top:8px;font-weight:800;color:#555;cursor:pointe
 <label class="tick"><input type="checkbox"> Done</label></section>
 
 <section class="step" id="s6"><h2><span class="n">6</span>Give it the OpenAI key</h2>
-<p>In <b>Edge Functions › Secrets</b>, add a secret named <code>OPENAI_API_KEY</code> with your key from step 4 as the value. Save.</p>
+<p>In <b>Edge Functions › Secrets</b>, add <b>one</b> secret: <code>GEMINI_API_KEY</code> (free tier, key from <a href="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a>; note Google may use free-tier chats and photos to improve its products) <b>or</b> <code>OPENAI_API_KEY</code> (prepaid credit, key from step 4). Save.</p>
 <p class="small">Optional secrets: <code>AI_DAILY_LIMIT</code> (messages per account per day, default 80), <code>OPENAI_MODEL</code> (default gpt-4.1-mini).</p>
 <a class="btn ghost" href="https://supabase.com/dashboard/project/_/functions/secrets" target="_blank">Open Secrets</a>
 <label class="tick"><input type="checkbox"> Done</label></section>
