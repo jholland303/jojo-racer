@@ -1,6 +1,6 @@
 // Optional family login (Supabase) to keep cars across computers and visits.
 // One login on the big-screen computer saves the whole garage for that account.
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { SUPABASE_URL, SUPABASE_KEY, AI_FUNCTION } from './config.js';
 
 const BUCKET = 'cars';
 const listeners = [];
@@ -80,7 +80,7 @@ function supabaseBackend(sb) {
     async removeMember(email) { const { error } = await sb.from('members').delete().eq('email', email); if (error) throw error; },
     // the AI car designer, on the owner's OpenAI key (Supabase function car-chat; family only, daily cap)
     async aiChat(body) {
-      const { data, error } = await sb.functions.invoke('car-chat', { body });
+      const { data, error } = await sb.functions.invoke(AI_FUNCTION || 'car-chat', { body });
       if (error) {
         let msg = 'The AI designer is not answering. Try again in a minute.';
         try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch {}
