@@ -1284,7 +1284,9 @@ const lg = (id) => document.getElementById(id);
 function renderAcct() {
   const on = cloud.enabled, u = cloud.user, fam = cloud.member;
   $('#acctBtn').hidden = !on;
-  $('#acctBtn').textContent = fam ? '👤 Cars saved ✓' : u ? '👤 Not in the family yet' : '👤 Log in to save cars';
+  $('#acctBtn').textContent = u ? `👤 ${u.email.split('@')[0]}${fam ? (cloud.role === 'owner' ? ' · owner' : '') : ' ⚠️'}` : '👤 Log in';
+  $('#acctBtn').title = u ? `${u.email}${fam ? '' : ' (not in the family yet, cars are not saved)'}` : 'Log in to save the cars the kids make';
+  $('#acctBtn').classList.toggle('on', !!fam);
   $('#acct').hidden = !on;
   $('#acct').className = fam ? 'on' : '';
   $('#acct').innerHTML = !on ? '' : fam
@@ -1317,7 +1319,7 @@ const creds = () => {
   if (pw.length < 6) throw new Error('The password needs at least 6 letters or numbers.');
   return [email, pw];
 };
-$('#acctBtn').onclick = () => openLogin();
+$('#acctBtn').onclick = () => (cloud.user ? $('#adultsBtn').click() : openLogin());
 $('#acct').addEventListener('click', (e) => { const b = e.target.closest('[data-acct]'); if (!b) return; if (b.dataset.acct === 'in') openLogin(); else logOut(); });
 lg('closeLogin').onclick = () => lg('login').close();
 lg('loginForm').addEventListener('submit', (e) => { e.preventDefault(); busy(lg('lgIn'), async () => { await cloud.signIn(...creds()); }); });

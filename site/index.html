@@ -62,6 +62,9 @@ label.toggle input{width:22px;height:22px}
 #openGarage svg{width:30px;height:30px}
 #waitMsg{background:var(--ink);color:var(--yellow);border:3px solid var(--yellow);border-radius:12px;padding:8px 12px;font-weight:800;text-align:center}
 .shead{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.topbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+#acctBtn{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#acctBtn.on{background:#d9f7e0}
 button.mini{padding:4px 10px;min-height:32px;font-size:13px;box-shadow:2px 2px 0 var(--ink);border-width:2px}
 .ok{position:absolute;top:-22px;left:50%;transform:translateX(-50%);width:46px;height:46px;border-radius:50%;background:#18b04a;border:3px solid var(--ink);display:grid;place-items:center;box-shadow:3px 3px 0 var(--ink)}
 .ok svg{width:28px;height:28px}
@@ -177,7 +180,7 @@ body.drag::after{content:"Drop the car scan here";position:fixed;inset:16px;bord
     </div>
   </div>
   <div class="right">
-    <div class="shead"><h2 class="sect">Racers</h2><button id="fs" class="mini">⛶ Full screen</button></div>
+    <div class="shead"><h2 class="sect">Racers</h2><div class="topbtns"><button id="acctBtn" class="mini" hidden>👤 Log in</button><button id="adultsBtn" class="mini">⚙️ Grown-ups</button><button id="fs" class="mini">⛶ Full screen</button></div></div>
     <div id="slots"></div>
     <div class="opts">
       <div id="laps" role="group" aria-label="Laps">Laps
@@ -186,8 +189,6 @@ body.drag::after{content:"Drop the car scan here";position:fixed;inset:16px;bord
       <label class="toggle"><input type="checkbox" id="cpu" checked> Computer racers</label>
       <button id="addKb">Add keyboard player</button>
       <button id="musicBtn" aria-pressed="true">♪ Music on</button>
-      <button id="acctBtn" hidden>👤 Log in to save cars</button>
-      <button id="adultsBtn">⚙️ Grown-ups</button>
     </div>
     <h2 class="sect">Pick a map</h2>
     <div id="maps"></div>
