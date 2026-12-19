@@ -69,7 +69,7 @@ const BASE = process.env.BASE || "http://localhost:8765/";
   await phones[1].click('#pvDone');
   await phones[0].click('#cars button:nth-child(4)');
   await phones[1].waitForSelector('#riders button');
-  await phones[1].click('#riders button:nth-child(5)');
+  await phones[1].click('#riders button:nth-child(3)');
   await host.waitForTimeout(800);
   await phones[1].screenshot({ path: OUT + '2-phone-lobby.png' });
   await host.screenshot({ path: OUT + '3-lobby-players.png' });

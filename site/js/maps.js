@@ -551,25 +551,6 @@ function deer() {
   for (const [x, z] of [[-0.45, 1.1], [0.45, 1.1], [-0.45, -1.1], [0.45, -1.1]]) g.add(at(box(0.3, 1.8, 0.3, 0x7a5230), x, 0.9, z));
   return g;
 }
-function shepherd(halo) {
-  const g = new THREE.Group();
-  const tan = 0xc68a4c, blk = 0x1e1a17;
-  g.add(at(box(1.4, 1.3, 3.2, tan), 0, 1.9, 0));
-  g.add(at(box(1.45, 0.6, 2.4, blk), 0, 2.4, -0.2));              // black saddle
-  const head = new THREE.Group(); head.position.set(0, 2.9, 1.9); g.add(head);
-  head.add(box(1.2, 1.1, 1.2, tan));
-  head.add(at(box(0.8, 0.6, 1.0, blk), 0, -0.2, 0.9));            // muzzle
-  head.add(at(box(0.3, 0.3, 0.2, 0x111111), 0, 0, 1.45));
-  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.9, 4), plastic(blk)); e.position.set(s * 0.38, 0.9, -0.1); head.add(e); head.add(at(box(0.18, 0.18, 0.05, 0x111111), s * 0.3, 0.2, 0.61)); }
-  for (const [x, z] of [[-0.45, 1.2], [0.45, 1.2], [-0.45, -1.2], [0.45, -1.2]]) g.add(at(box(0.4, 1.4, 0.4, tan), x, 0.7, z));
-  const tail = new THREE.Group(); tail.position.set(0, 2.2, -1.6); tail.add(at(box(0.3, 0.3, 1.6, tan), 0, -0.3, -0.7)); tail.add(at(box(0.32, 0.32, 0.4, blk), 0, -0.45, -1.4)); tail.rotation.x = 0.5; g.add(tail);
-  g.userData.tail = tail;
-  if (halo) {
-    const h = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.12, 10, 28), new THREE.MeshStandardMaterial({ color: 0xffd54a, emissive: 0xffc400, emissiveIntensity: 1.2, metalness: 0.3 }));
-    h.rotation.x = Math.PI / 2; h.position.set(0, 4.5, 1.9); g.add(h); g.userData.halo = h;
-  }
-  return g;
-}
 function barn(width) {
   // cream steel barn with stone base, dark roof, three cupolas; you drive through the end doors
   const g = new THREE.Group(), L = 36, H = 11, cream = 0xe8dfc0, stone = 0x8d7f73, roofC = 0x4a3b33;
@@ -667,15 +648,6 @@ const RANCH = {
     const pv = c.at(0.64); c.reserve(pv.p.x, pv.p.z, 30);
     // entry sign + flowers
     c.place(signWall(), 0.988, -(c.half + 10), { y: 0, yaw: Math.PI / 2 });
-    // the three German Shepherds by the start, watching the race
-    const dogs = [];
-    for (const [u, sc, halo] of [[0.012, 1.7, true], [0.02, 1.25, true], [0.026, 0.75, false]]) {
-      const d = shepherd(halo); d.scale.setScalar(sc);
-      c.place(d, u, -(c.half + 7), { y: 0, yaw: Math.PI / 2 });
-      dogs.push(d);
-    }
-    c.anim((dt, t) => dogs.forEach((d, k) => { d.userData.tail.rotation.y = Math.sin(t * 9 + k) * 0.6; if (d.userData.halo) { d.userData.halo.position.y = 4.5 + Math.sin(t * 2 + k) * 0.12; d.userData.halo.rotation.z = t; } }));
-    const ds = c.at(0.02); c.reserve(ds.p.x + ds.l.x * -(c.half + 7), ds.p.z + ds.l.z * -(c.half + 7), 10);
     // hay bales line the jump
     for (const s of [-1, 1]) for (let k = 0; k < 3; k++) c.place(hay(), 0.794, s * (c.half + 2 + k * 3.2), { y: 0, yaw: Math.PI / 2 });
     // animals, trees, hay, windmill

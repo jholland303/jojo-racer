@@ -302,7 +302,7 @@ export function addRiders(defs, after) {
   for (const [id, d] of Object.entries(defs)) {
     DEFS[id] = d;
     const i = RIDERS.findIndex((r) => r.id === id);
-    const r = { id, name: d.name, blurb: d.blurb };
+    const r = { id, name: d.name, blurb: d.blurb, finale: !!d.finale };
     if (i >= 0) RIDERS[i] = r; else RIDERS.splice(at++, 0, r);
   }
 }

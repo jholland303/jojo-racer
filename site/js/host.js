@@ -7,6 +7,7 @@ import { runPack, localPack } from './packs.js';
 import { cloud, initCloud } from './cloud.js';
 import { looksLikeRecipe } from './recipe.js';
 import { RIDERS, makeRider, makeTrophy } from './riders.js';
+import { carOpen, riderOpen, award, progress } from './unlocks.js';
 import { COLORS, brick, canvasTexture, skyTexture } from './bricks.js';
 import { sfx, music, setMusic, musicIsOn, unlockAudio } from './sfx.js';
 
@@ -165,11 +166,20 @@ let racers = [], hazards = [], rockets = [], raceT = 0, cd = 0, finishCount = 0,
 let riderThumbs = {};
 
 function freeSlot() { for (let i = 0; i < 4; i++) if (!players.some((p) => p.slot === i)) return i; return -1; }
-function freeRider() { const used = new Set(players.map((p) => p.riderId)); return (RIDERS.find((r) => !used.has(r.id)) || RIDERS[0]).id; }
+const openCars = () => garage.cars.filter(carOpen);
+const openRiders = () => RIDERS.filter(riderOpen);
+function freeRider() { const used = new Set(players.map((p) => p.riderId)), o = openRiders(); return (o.find((r) => !used.has(r.id)) || o[0]).id; }
+// after progress changes: anyone holding something that is locked now gets an open one
+function fixPicks() {
+  for (const p of players) {
+    if (!carOpen(garage.get(p.carId))) p.carId = openCars()[p.slot % openCars().length].id;
+    if (!riderOpen(RIDERS.find((r) => r.id === p.riderId))) { p.riderId = null; p.riderId = freeRider(); }
+  }
+}
 function addPlayer(fields) {
   const slot = freeSlot();
   if (slot < 0) return null;
-  const p = { slot, lobbyReady: fields.kind === 'kb', input: { s: 0, g: 0, b: 0, i: false, r: false }, carId: garage.cars[slot % garage.cars.length].id, riderId: freeRider(), connected: true, ...fields };
+  const p = { slot, lobbyReady: fields.kind === 'kb', input: { s: 0, g: 0, b: 0, i: false, r: false }, carId: openCars()[slot % openCars().length].id, riderId: freeRider(), connected: true, ...fields };
   players.push(p);
   players.sort((a, b) => a.slot - b.slot);
   renderLobby();
@@ -218,8 +228,8 @@ function renderJoin() {
 
 function send(p, m) { if (p.conn && p.conn.open) p.conn.send(m); }
 function broadcast(m) { players.forEach((p) => send(p, m)); }
-const carList = () => garage.list();
-const riderList = () => RIDERS.map((r) => ({ id: r.id, name: r.name, blurb: r.blurb, thumb: riderThumbs[r.id] }));
+const carList = () => garage.list().map((c) => (carOpen(garage.get(c.id)) ? c : { ...c, locked: true }));
+const riderList = () => RIDERS.map((r) => ({ id: r.id, name: r.name, blurb: r.blurb, thumb: riderThumbs[r.id], locked: !riderOpen(r) }));
 
 function onConn(conn) {
   let p = null, up = null;
@@ -253,7 +263,7 @@ function onConn(conn) {
         if (m.i) p.tapI = true; // a tap shorter than a frame still counts
         break;
       case 'pick':
-        if (phase === 'lobby' && garage.get(m.carId)) { p.carId = m.carId; renderLobby(); sendState(p); }
+        if (phase === 'lobby' && carOpen(garage.get(m.carId))) { p.carId = m.carId; renderLobby(); sendState(p); }
         break;
       case 'lready':
         if (phase === 'lobby') { p.lobbyReady = !!m.on; renderLobby(); sendState(p); }
@@ -262,7 +272,7 @@ function onConn(conn) {
         p.readyTap = true; // the GO button on the grid
         break;
       case 'rider':
-        if (phase === 'lobby' && RIDERS.some((r) => r.id === m.riderId)) { p.riderId = m.riderId; renderLobby(); sendState(p); }
+        if (phase === 'lobby' && riderOpen(RIDERS.find((r) => r.id === m.riderId))) { p.riderId = m.riderId; renderLobby(); sendState(p); }
         break;
       case 'recipe': {
         // a car code from Claude/ChatGPT, pasted or picked as a file on the phone
@@ -482,11 +492,11 @@ function startRace() {
   for (const p of players) racers.push(makeRacer(k++, { player: p, carId: p.carId, riderId: p.riderId, color: SLOTS[p.slot].n, name: p.name }));
   if (cpuOn) {
     const used = new Set(players.map((p) => p.carId));
-    const pool = garage.cars.filter((c) => c.builtin && !used.has(c.id));
+    const pool = openCars().filter((c) => c.builtin && !used.has(c.id));
     const usedR = new Set(players.map((p) => p.riderId));
-    const rpool = RIDERS.filter((r) => !usedR.has(r.id));
+    const rpool = openRiders().filter((r) => !usedR.has(r.id));
     while (racers.length < 4 && pool.length) {
-      const c = pool.shift(), rd = rpool.shift() || RIDERS[racers.length % RIDERS.length];
+      const c = pool.shift(), rd = rpool.shift() || openRiders()[racers.length % openRiders().length];
       racers.push(makeRacer(k++, { carId: c.id, riderId: rd.id, color: 0x888888, name: rd.name, cpu: true }));
     }
   }
@@ -1073,9 +1083,30 @@ function showResults() {
   show('results');
   players.forEach(sendState);
   music(''); sfx.fanfare(); setTimeout(() => { if (phase === 'results') music('lobby'); }, 4000);
+  giveRewards();
 }
 
+// ---------- rewards: every finished race unlocks a car or a rider ----------
+function giveRewards() {
+  const won = award(garage.cars);
+  if (!won.length) return;
+  const items = won.map((it) => ({ ...it, thumb: it.kind === 'car' ? (garage.get(it.id) || {}).thumb : riderThumbs[it.id] }));
+  const { open, total } = progress.count(garage.cars), left = total - open;
+  const note = left ? `${left} more to unlock. Keep racing!` : (items.some((x) => x.finale) ? 'That was the last one. Everything is unlocked!' : 'Everything is unlocked!');
+  const title = items.some((x) => x.finale) ? '🥋 The final racer!' : items.length > 1 ? '🎁 Two new rewards!' : '🎁 New reward!';
+  setTimeout(() => {
+    $('#rwTitle').textContent = title;
+    $('#rwItems').innerHTML = items.map((x) => `<li><img src="${x.thumb || ''}" alt=""><b>${esc(x.name)}</b><small>${x.kind === 'car' ? 'New car' : 'New racer'}</small></li>`).join('');
+    $('#rwNote').textContent = note;
+    $('#reward').hidden = false; sfx.fanfare();
+    broadcast({ t: 'reward', title, note, items: items.map(({ kind, name, thumb }) => ({ kind, name, thumb })) });
+    broadcast({ t: 'riders', riders: riderList() }); broadcast({ t: 'cars', cars: carList() });
+  }, 2500);
+}
+$('#rwOk').onclick = () => { $('#reward').hidden = true; };
+
 function toLobby() {
+  $('#reward').hidden = true;
   clearRace(); clearPodium();
   music('lobby');
   phase = 'lobby';
@@ -1136,15 +1167,15 @@ $('#slots').addEventListener('click', (e) => {
   if (cp) {
     const p = players.find((x) => x.slot === +cp.dataset.car);
     if (!p) return;
-    const i = garage.cars.findIndex((c) => c.id === p.carId);
-    p.carId = garage.cars[(i + 1) % garage.cars.length].id;
+    const oc = openCars(), i = oc.findIndex((c) => c.id === p.carId);
+    p.carId = oc[(i + 1) % oc.length].id;
     renderLobby(); sendState(p);
   }
   if (rp) {
     const p = players.find((x) => x.slot === +rp.dataset.rider);
     if (!p) return;
-    const i = RIDERS.findIndex((r) => r.id === p.riderId);
-    p.riderId = RIDERS[(i + 1) % RIDERS.length].id;
+    const orr = openRiders(), i = orr.findIndex((r) => r.id === p.riderId);
+    p.riderId = orr[(i + 1) % orr.length].id;
     renderLobby(); sendState(p);
   }
 });
@@ -1336,7 +1367,8 @@ cloud.onAuth(async (u) => {
   }
   renderAcct();
   // anyone driving a car that just left goes back to a built-in one
-  for (const p of players) if (p.carId && !garage.get(p.carId)) p.carId = garage.cars[0].id;
+  for (const p of players) if (p.carId && !garage.get(p.carId)) p.carId = openCars()[0].id;
+  fixPicks();
   renderLobby(); broadcast({ t: 'cars', cars: carList() });
 });
 // ---------- family pack ----------
@@ -1353,7 +1385,8 @@ async function loadPacks(startup) {
 }
 function refreshRiders(startup) {
   for (const r of RIDERS) if (!riderThumbs[r.id]) riderThumbs[r.id] = renderThumb(makeRider(r.id, 'standing'), { arrow: false, look: { pos: [1.3, 2.2, 3.9], at: [0, 1.45, 0] } });
-  for (const p of players) if (p.carId && !garage.get(p.carId)) p.carId = garage.cars[0].id;
+  for (const p of players) if (p.carId && !garage.get(p.carId)) p.carId = openCars()[0].id;
+  fixPicks();
   if (startup) return;
   broadcast({ t: 'riders', riders: riderList() });
   broadcast({ t: 'cars', cars: carList() });
@@ -1372,6 +1405,7 @@ async function renderAdults() {
   $('#packShare').hidden = !(owner && localPack.get());
   $('#packForget').hidden = !localPack.get();
   $('#adFamily').hidden = !owner;
+  { const { open, total } = progress.count(garage.cars); $('#adRw').textContent = progress.all ? 'Everything is unlocked (rewards are off).' : `${open} of ${total} riders and cars unlocked after ${progress.races} finished race${progress.races === 1 ? '' : 's'}.`; $('#rwAll').textContent = progress.all ? 'Turn rewards back on' : 'Unlock everything'; }
   $('#adAi').innerHTML = !on ? 'Kids design cars in their grown-up\'s own ChatGPT or Claude (buttons on the phone). The in-game AI designer needs the family setup.'
     : cloud.member ? '✅ On. Kids can design cars with AI right on their phones (Make my own car › Design it with AI). It uses the family AI key, with a daily limit per account.'
     : 'Off on this computer: log in with a family account to turn it on. Without it, kids use their grown-up\'s own ChatGPT or Claude (buttons on the phone).';
@@ -1382,6 +1416,9 @@ async function renderAdults() {
 }
 $('#adultsBtn').onclick = () => { members = null; renderAdults(); $('#adults').showModal(); };
 $('#closeAdults').onclick = () => $('#adults').close();
+function rewardsChanged() { fixPicks(); broadcast({ t: 'riders', riders: riderList() }); broadcast({ t: 'cars', cars: carList() }); players.forEach(sendState); renderLobby(); renderAdults(); }
+$('#rwAll').onclick = () => { progress.setAll(!progress.all); rewardsChanged(); };
+$('#rwReset').onclick = () => { if (confirm('Start the rewards over? Everyone goes back to the 4 starting racers and 4 starting cars.')) { progress.reset(); rewardsChanged(); } };
 $('#adults').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.ad === 'in') { $('#adults').close(); openLogin(); }

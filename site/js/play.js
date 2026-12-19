@@ -93,6 +93,7 @@ function onMsg(m) {
     case 'warn': $('#warn').hidden = false; navigator.vibrate?.([80, 60, 80]); clearTimeout(warnT); warnT = setTimeout(() => { $('#warn').hidden = true; }, 2500); break;
     case 'state': state = m; applyState(); paintAi(!!m.ai); break;
     case 'buzz': flash(); break;
+    case 'reward': showReward(m); break;
     case 'up-done': upDone('Your car is in the garage!'); if (m.recipe && !$('#chatAdd').hidden) { $('#chatNew').click(); } showPreview(m); break;
     case 'car-ok': showPreview(m); break;
     case 'ai-reply': aiReply(m); break;
@@ -101,14 +102,31 @@ function onMsg(m) {
   }
 }
 
+// a race finished and the family won something new
+function showReward(m) {
+  $('#rwTitle').textContent = m.title || '🎁 New reward!';
+  $('#rwItems').replaceChildren(...(m.items || []).map((x) => {
+    const li = document.createElement('li');
+    const img = document.createElement('img'); img.src = x.thumb || ''; img.alt = '';
+    const b = document.createElement('b'); b.textContent = x.name;
+    const sm = document.createElement('small'); sm.textContent = x.kind === 'car' ? 'New car' : 'New racer';
+    li.append(img, b, sm); return li;
+  }));
+  $('#rwNote').textContent = m.note || '';
+  $('#reward').hidden = false;
+  try { navigator.vibrate && navigator.vibrate([80, 60, 160]); } catch {}
+}
+$('#rwOk').onclick = () => { $('#reward').hidden = true; };
+
 function drawCars() {
   const box = $('#cars');
   box.replaceChildren(...cars.map((c) => {
     const b = document.createElement('button');
     b.dataset.id = c.id;
     b.setAttribute('aria-pressed', c.id === state.carId);
+    if (c.locked) { b.classList.add('locked'); b.disabled = true; }
     const img = document.createElement('img'); img.src = c.thumb; img.alt = '';
-    const s = document.createElement('span'); s.textContent = c.name;
+    const s = document.createElement('span'); s.textContent = c.locked ? '🔒 Win it' : c.name;
     b.append(img, s);
     return b;
   }));
@@ -118,8 +136,9 @@ function drawRiders() {
     const b = document.createElement('button');
     b.dataset.id = r.id;
     b.setAttribute('aria-pressed', r.id === state.riderId);
+    if (r.locked) { b.classList.add('locked'); b.disabled = true; }
     const img = document.createElement('img'); img.src = r.thumb || ''; img.alt = '';
-    const s = document.createElement('span'); s.textContent = r.name;
+    const s = document.createElement('span'); s.textContent = r.locked ? '🔒 Win it' : r.name;
     b.append(img, s);
     return b;
   }));

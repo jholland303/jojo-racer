@@ -11,9 +11,11 @@ Build a brick car, scan it with an iPhone, race it in the browser. Phones are th
 2. Each kid scans the QR code with their iPhone camera, types a name, and taps **Join race**. Everyone must be on the same Wi-Fi.
 3. Pick a map on the computer. Each kid picks a rider and a car (on the phone, or by tapping the player card on the computer). Each phone taps **I'm ready!** (a green check shows on their card; **Change** un-readies). Press **Start race**: if someone isn't ready the screen says who we're waiting on. On the grid, the yellow blinking **READY** button (where GO is) starts the countdown once everyone taps it; it then turns green.
 
-Maps: **Spider City NYC** (night city, Brooklyn Bridge, Statue of Liberty, Empire State Building, rooftop gap jump), **South Padre Island** (underwater glass tunnel, sandcastle, pier jump), **Breckenridge** (Old Town Main Street, gondola, slopeside hotel, ski jump, ice lake, snow tunnel), **Chula Vista Ranch** (dirt roads, barn and pavilion you drive through, cows, deer, three German Shepherds, hay-bale jump).
+Maps: **Spider City NYC** (night city, Brooklyn Bridge, Statue of Liberty, Empire State Building, rooftop gap jump), **South Padre Island** (underwater glass tunnel, sandcastle, pier jump), **Breckenridge** (Old Town Main Street, gondola, slopeside hotel, ski jump, ice lake, snow tunnel), **Chula Vista Ranch** (dirt roads, barn and pavilion you drive through, cows, deer, hay-bale jump).
 
 Riders: Jojo (main character), Dingo, Barry, No No, G, Quack Quack, Baby. Built-in cars: Red Racer, Tow Truck, Sunny Buggy, Skid Steer, Big Black SUV and Padre Cart (stretch golf cart, flashing lights). More riders and cars can come from a *pack* (below).
+
+**Rewards:** racers start with 4 riders (Jojo, Dingo, Barry, No No) and 4 cars (Red Racer, Tow Truck, Sunny Buggy, Skid Steer). Every finished race unlocks the next rider or car, and the first race unlocks two. Locked ones show as dark silhouettes on the phones. Cars the kids make are always open. A pack can mark one rider or car `finale: true` to make it the last reward. ⚙️ Grown-ups can unlock everything or start the rewards over. Progress is saved in the big screen's browser (`site/js/unlocks.js`).
 
 Mystery bricks: Turbo, Brick (drop behind you), Shield, **Rocket** (40% chance, chases the racer one place ahead) and **Star** (last place only: faster, see-through, can't be hit, spins out anyone it touches). Driving through a mystery brick while holding an item leaves it for someone else. The winner gets a trophy on the podium.
 
