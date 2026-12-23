@@ -1,4 +1,5 @@
 import { joinRoom, isLocal, VERSION, scanKind, scanError } from './net.js';
+import { SCAN_ON } from './config.js';
 
 {
 const $ = (s) => document.querySelector(s);
@@ -294,9 +295,10 @@ $('#file').onchange = async (e) => {
 function upDone(msg) { $('#up').hidden = false; $('#upMsg').textContent = msg; $('#upBar').value = 1; }
 
 // ---------- make-your-own-car coach ----------
-// tracks: scan (3D scan coach, the default), ai (Claude/ChatGPT car code, beta), preview
+// tracks: ai (3 photos or chat, the default), scan (3D scan coach, only with SCAN_ON), preview
 const allSteps = [...document.querySelectorAll('.step')];
-let track = 'scan', step = 0, pv = null;
+const HOME = SCAN_ON ? 'scan' : 'ai';
+let track = HOME, step = 0, pv = null;
 const trackSteps = () => allSteps.filter((el) => el.dataset.track === track);
 function go(t, i = 0) {
   track = t;
@@ -305,19 +307,19 @@ function go(t, i = 0) {
   allSteps.forEach((el) => { el.hidden = el !== list[step]; });
   const many = list.length > 1;
   $('#stepNo').textContent = many ? `Step ${step + 1} of ${list.length}` : '';
-  $('.cnav').hidden = t === 'preview';
+  $('.cnav').hidden = t === 'preview' || (t === 'ai' && !SCAN_ON);
   $('#prev').disabled = t === 'scan' && step === 0;
   $('#prev').style.visibility = 'visible';
   $('#next').hidden = step === list.length - 1;
   $('.steps').scrollTop = 0;
 }
-$('#makeCar').onclick = () => { $('#coach').hidden = false; pv ? go('preview') : go('scan'); };
+$('#makeCar').onclick = () => { $('#coach').hidden = false; if (!pv) go(HOME); else if (SCAN_ON) go('preview'); else $('#pvAgain').click(); };
 $('#coachX').onclick = () => { $('#coach').hidden = true; };
 $('#prev').onclick = () => (step ? go(track, step - 1) : go('scan'));
 $('#next').onclick = () => go(track, step + 1);
 $('#goAI').onclick = () => go('ai');
-$('#pvAgain').onclick = () => { pv = null; $('#preview').hidden = true; go('scan'); };
-go('scan');
+$('#pvAgain').onclick = () => { pv = null; $('#preview').hidden = true; if (!SCAN_ON) $('#chatNew').click(); go(HOME); };
+go(HOME);
 
 // the designer prompt for Claude / ChatGPT
 let promptText = null;
@@ -343,8 +345,7 @@ function paintAi(on) {
   if (on === aiOnNow) return;
   aiOnNow = on;
   $('#aiChat').hidden = !on;
-  $('#aiOutWrap').classList.toggle('solo', !on);
-  $('#aiOutWrap').open = !on;
+  $('#aiOff').hidden = on;
 }
 paintAi(false);
 function bubble(cls, text, img) {

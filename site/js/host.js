@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { hostRoom, newCode, isLocal, VERSION, scanKind, scanError } from './net.js';
+import { SCAN_ON } from './config.js';
 import { buildTrack, ROAD_W, CURB } from './track.js';
 import { MAPS, getMap } from './maps.js';
 import { Garage, CAR_LEN, renderThumb, recipeThumb, MAX_CUSTOM, FULL_MSG } from './cars.js';
@@ -1244,14 +1245,17 @@ $('#carGrid').addEventListener('click', (e) => {
   else if (d) { d.dataset.confirm = '1'; d.textContent = 'Really delete?'; }
 });
 $('#carGrid').addEventListener('change', (e) => { const i = e.target.closest('[data-rename]'); if (i) garage.rename(i.dataset.rename, i.value); });
+$('#scanTips').hidden = !SCAN_ON;
+const SCAN_OFF = '3D scans are off for now. On a phone, tap Make my own car and take 3 photos.';
 async function addFiles(files) {
   for (const f of files) {
     const buf = await f.arrayBuffer(), kind = scanKind(buf);
     if (kind !== 'glb') {
       const text = new TextDecoder().decode(buf.slice(0, 300000));
       if (looksLikeRecipe(text)) { try { const c = await garage.addRecipe(text); toast(`${c.name} is in the garage`); } catch (e) { toast(e.message); } continue; }
-      toast(scanError(kind, f.name)); continue;
+      toast(SCAN_ON ? scanError(kind, f.name) : SCAN_OFF); continue;
     }
+    if (!SCAN_ON) { toast(SCAN_OFF); continue; }
     toast(`Building ${f.name}…`);
     try { await garage.addFromBuffer(buf, f.name.replace(/\.[a-z0-9-]+$/i, '') || 'My car'); toast('Added to the garage'); }
     catch (e) { console.error(e); toast(e.message === FULL_MSG ? FULL_MSG : 'Could not read that file. Export as GLB and try again.'); }

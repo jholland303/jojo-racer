@@ -15,7 +15,9 @@ let code = t.slice(t.indexOf('{ "jojoracer"')); code = code.slice(0, code.indexO
   const room = await h.textContent('#code');
   const p = await open(`play.html?r=${room}&local`); await p.setViewportSize({ width: 390, height: 844 });
   await p.fill('#name', 'Jojo'); await p.click('#joinBtn'); await p.waitForSelector('#lobby:not([hidden])');
-  await p.click('#makeCar'); await p.click('#goAI');
+  await p.click('#makeCar');
+  if (!(await p.isVisible('#aiOff')) || await p.isVisible('#goAI')) throw new Error('logged-out phone should ask for a login, with no scan guide');
+  await p.click('#aiOutWrap summary');
   await p.fill('#code', code); await p.click('#addCode');
   try { await p.waitForSelector('#preview:not([hidden])', { timeout: 60000 }); } catch (e) { console.log('FAIL', await p.textContent('#codeMsg'), await p.textContent('#addCode'), errs); process.exit(1); }
   console.log('phone save note visible:', await p.isVisible('#pvSave'));
@@ -67,7 +69,7 @@ let code = t.slice(t.indexOf('{ "jojoracer"')); code = code.slice(0, code.indexO
   const ph = await open(`play.html?r=${room3}&local`); await ph.setViewportSize({ width: 390, height: 844 });
   await ph.fill('#name', 'Santi'); await ph.click('#joinBtn'); await ph.waitForSelector('#lobby:not([hidden])');
   console.log('riders on phone:', await ph.$$eval('#riders button', (b) => b.map((x) => x.textContent.trim()).join(', ')));
-  await ph.click('#makeCar'); await ph.click('#goAI');
+  await ph.click('#makeCar'); await ph.waitForSelector('#shots', { timeout: 10000 });   // straight to the 3 photos
   await ph.waitForSelector('#aiChat:not([hidden])', { timeout: 10000 });
   await ph.fill('#chatText', 'a blue race car with big wheels'); await ph.click('#chatSend');
   await ph.waitForSelector('.bub.ai img', { timeout: 60000 });
@@ -79,7 +81,7 @@ let code = t.slice(t.indexOf('{ "jojoracer"')); code = code.slice(0, code.indexO
   await ph.waitForSelector('#preview:not([hidden])', { timeout: 60000 });
   console.log('ai car added:', await ph.inputValue('#pvName'), '| saved note shown:', await ph.isVisible('#pvSave'));
   // copy a real car from 3 photos: the button waits for all three, and the AI gets them in one request
-  await ph.click('#pvAgain'); await ph.click('#goAI'); await ph.click('#chatNew');
+  await ph.click('#pvDone'); await ph.click('#makeCar'); await ph.waitForSelector('#shots');   // a finished car starts a fresh one
   await h3.evaluate(() => { const c = window.__br.cloud, f = c.aiChat; c.aiChat = (b) => { window.__sent = b; return f(b); }; });
   const px = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
   for (let i = 0; i < 3; i++) {
