@@ -64,7 +64,7 @@ characters you don't own out of a public repo.
 
 ## AI car designer: three ways
 - **Family (built in):** with family accounts set up and a family login on the big screen, kids chat with the designer
-  right on the phone (text and photos). It runs on the owner's OpenAI key through the `car-chat` function, with a
+  right on the phone (text and photos). *Build it from 3 photos* copies a real brick car from front, side and top photos. It runs on the owner's OpenAI key through the `car-chat` function, with a
   daily cap per account (`AI_DAILY_LIMIT`, default 80). Forks have it off until their owner sets up their own.
 - **Your own ChatGPT or Claude:** the phone's *Open ChatGPT* / *Open Claude* buttons start a chat in the grown-up's own
   account with the designer prompt (also copied). Say **done**, copy the car code back and paste it on the phone.

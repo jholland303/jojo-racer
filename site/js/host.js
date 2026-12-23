@@ -355,20 +355,33 @@ function addRecipeFor(p, text, fromAi) {
 
 // ---------- AI car designer: phones chat, this computer asks the family's AI (Supabase function car-chat) ----------
 const aiOn = () => cloud.enabled && cloud.member;
+const SHOTS = [
+  'Photo 1 of 3: the FRONT of my real brick car.',
+  'Photo 2 of 3: the SIDE of the same car. Use it for the length, the height, the wheels and the shape of the roof.',
+  'Photo 3 of 3: the same car from ABOVE. Use it for the width and where the colours go. Now copy this car as closely as you can from the 3 photos: shape, colours, wheels and special bits. Photo 1 shows which end is the front. Build it now and do not ask questions first.',
+];
 async function aiTurn(p, m) {
   if (!aiOn()) { send(p, { t: 'ai-reply', err: 'The AI designer needs a family login on the big screen.' }); return; }
   const ai = p.ai = p.ai || { msgs: [], car: null, busy: false };
   if (ai.busy) return;
   const text = String(m.text || '').trim().slice(0, 600);
-  const image = typeof m.image === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(m.image) && m.image.length < 1.5e6 ? m.image : null;
-  if (!text && !image) return;
-  ai.msgs.push({ role: 'user', text, image });
+  const photo = (x) => (typeof x === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(x) && x.length < 1.5e6 ? x : null);
+  const image = photo(m.image), start = ai.msgs.length;
+  if (Array.isArray(m.images)) {   // "copy my real car": front, side and top photos of one car
+    const shots = m.images.slice(0, 3).map(photo);
+    if (shots.length < 3 || shots.includes(null)) { send(p, { t: 'ai-reply', err: 'I need all 3 photos: front, side and top. Try again.' }); return; }
+    ai.car = null;
+    ai.msgs = SHOTS.map((s, i) => ({ role: 'user', text: s, image: shots[i] }));
+  } else {
+    if (!text && !image) return;
+    ai.msgs.push({ role: 'user', text, image });
+  }
   ai.busy = true;
   try {
     for (let tries = 0; tries < 2; tries++) {
-      // only the newest two photos travel each time, to keep requests small
+      // only the newest four photos travel each time, to keep requests small
       let imgs = 0;
-      const msgs = ai.msgs.slice(-24).reverse().map((x) => (x.image && ++imgs > 2 ? { ...x, image: null } : x)).reverse();
+      const msgs = ai.msgs.slice(-24).reverse().map((x) => (x.image && ++imgs > 4 ? { ...x, image: null } : x)).reverse();
       const r = await cloud.aiChat({ messages: msgs, car: ai.car });
       let img = null, bad = null;
       if (r.car) {
@@ -381,7 +394,7 @@ async function aiTurn(p, m) {
       break;
     }
   } catch (e) {
-    ai.msgs.pop();
+    ai.msgs.length = Array.isArray(m.images) ? 0 : start;
     send(p, { t: 'ai-reply', err: e.message || 'The AI designer is not answering. Try again.' });
   } finally { ai.busy = false; }
 }

@@ -85,6 +85,11 @@ button.choice b{font:400 28px Bangers,sans-serif;letter-spacing:.04em}button.cho
 details.adv{margin-top:14px}details.adv summary{font-weight:800;color:#555;cursor:pointer}details.adv .openai{display:flex;gap:10px;margin:6px 0}.openai .upload{font-size:20px;padding:8px 18px;margin:0}
 .linkish{background:none;border:0;box-shadow:none;padding:2px 0;font:800 15px Nunito,sans-serif;text-decoration:underline;color:var(--ink)}
 #aiOutWrap summary{font-weight:800;color:#555;cursor:pointer;margin:8px 0}#aiOutWrap.solo summary{display:none}
+#shots{border:3px solid var(--ink);border-radius:16px;padding:10px 12px;margin-bottom:10px;background:#fff6d6}#shots .row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+#shots label{position:relative;aspect-ratio:1;display:grid;place-content:center;justify-items:center;border:3px dashed var(--ink);border-radius:12px;background:#fff;font-weight:800;font-size:15px;cursor:pointer;overflow:hidden}#shots label:focus-within{outline:3px solid #1f6fd6}
+#shots .ico{font-size:30px}#shots input{position:absolute;inset:0;opacity:0;cursor:pointer}#shots img{display:none}#shots .got{border-style:solid}#shots .got .ico{display:none}#shots .got img{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#shots .got span{position:absolute;left:0;right:0;bottom:0;text-align:center;background:#fff}#shots .upload{margin:0;width:100%}#shots .upload:disabled{opacity:.5}#shots .small{margin:6px 0 0}
+.bub.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.bub.shots img{aspect-ratio:1;object-fit:cover}
 #chatLog{display:grid;gap:8px;max-height:52vh;overflow:auto;padding:4px 2px;margin-bottom:8px}
 .bub{padding:10px 14px;border-radius:16px;font-weight:700;max-width:88%;border:3px solid var(--ink);white-space:pre-wrap}
 .bub.ai{background:#eef4ff;justify-self:start;border-bottom-left-radius:4px}.bub.me{background:var(--yellow);justify-self:end;border-bottom-right-radius:4px}
@@ -199,6 +204,16 @@ button.locked img{filter:brightness(0);opacity:.35}
   <div class="steps">
     <article class="step" data-track="ai"><h2>Design it with AI</h2>
       <div id="aiChat" hidden>
+        <div id="shots">
+          <b>📸 Copy a car you built: take 3 photos</b>
+          <div class="row">
+            <label><img alt=""><span class="ico">🚗</span><span>1. Front</span><input type="file" accept="image/*" aria-label="Photo of the front"></label>
+            <label><img alt=""><span class="ico">🚙</span><span>2. Side</span><input type="file" accept="image/*" aria-label="Photo of the side"></label>
+            <label><img alt=""><span class="ico">⬇️</span><span>3. Top</span><input type="file" accept="image/*" aria-label="Photo from above"></label>
+          </div>
+          <button class="upload big" id="shotsGo" disabled>3 more photos</button>
+          <p class="small">Fill the picture with the car, on a plain table. Just the car, no people.</p>
+        </div>
         <div id="chatLog" aria-live="polite"><div class="bub ai">Hi! 🏁 Send me a photo of your brick car, or tell me about your dream car!</div></div>
         <div class="chatbar">
           <label class="photo" aria-label="Add a photo">📷<input type="file" id="chatPhoto" accept="image/*"></label>
@@ -222,7 +237,7 @@ button.locked img{filter:brightness(0);opacity:.35}
         <p id="codeMsg" class="err" hidden></p>
       </div></details></article>
 
-    <article class="step" data-track="scan"><button class="beta" id="goAI">🤖 New: design it with AI <small>BETA</small> ›</button><div class="pic">🧱🚗</div><h2>1. Build it</h2>
+    <article class="step" data-track="scan"><button class="beta" id="goAI">📸 New: build it from 3 photos or AI chat <small>BETA</small> ›</button><div class="pic">🧱🚗</div><h2>1. Build it</h2>
       <p>Build a car that fits on the <b>Jojo Racer mat</b>: bigger than the dark box, smaller than the light one.</p>
       <ul><li>Make it chunky and solid</li><li>Give it wheels</li><li>Make the front easy to spot (lights, a bumper, a driver)</li><li>Bright colours scan best. Skip clear and shiny pieces</li></ul></article>
     <article class="step" data-track="scan"><div class="pic">💡🗒️</div><h2>2. Set it up</h2>

@@ -349,16 +349,17 @@ function paintAi(on) {
 paintAi(false);
 function bubble(cls, text, img) {
   const b = document.createElement('div'); b.className = 'bub ' + cls; b.textContent = text;
-  if (img) { const i = new Image(); i.src = img; i.alt = 'Your car'; b.append(i); }
+  for (const src of [].concat(img || [])) { const i = new Image(); i.src = src; i.alt = 'Your car'; b.append(i); }
   $('#chatLog').append(b); b.scrollIntoView({ block: 'end', behavior: 'smooth' });
   return b;
 }
 let waitB = null;
 function chatSend(text, image) {
   if (aiBusy || !conn || (!text && !image)) return;
-  bubble('me', text || '📷', image);
-  conn.send({ t: 'aichat', text, image });
-  aiBusy = true; $('#chatSend').disabled = true;
+  const many = Array.isArray(image);
+  bubble('me', text || '📷', image).classList.toggle('shots', many);
+  conn.send(many ? { t: 'aichat', images: image } : { t: 'aichat', text, image });
+  aiBusy = true; $('#chatSend').disabled = true; $('#shots').hidden = true;
   waitB = bubble('ai wait', 'Thinking… 🤔');
 }
 $('#chatSend').onclick = () => { const t = $('#chatText').value.trim(); if (!t) return; $('#chatText').value = ''; chatSend(t); };
@@ -368,6 +369,27 @@ $('#chatPhoto').onchange = async (e) => {
   if (!f) return;
   try { chatSend($('#chatText').value.trim(), await shrinkPhoto(f)); $('#chatText').value = ''; } catch { bubble('ai err', 'I could not open that photo. Try another one.'); }
 };
+// copy a real brick car: 3 photos (front, side, top) go to the designer together
+const shots = [null, null, null];
+function paintShots() {
+  document.querySelectorAll('#shots label').forEach((l, i) => { l.classList.toggle('got', !!shots[i]); l.querySelector('img').src = shots[i] || ''; });
+  const left = shots.filter((s) => !s).length;
+  $('#shotsGo').disabled = !!left || aiBusy;
+  $('#shotsGo').textContent = left ? `${left} more photo${left > 1 ? 's' : ''}` : 'Build my car!';
+}
+document.querySelectorAll('#shots input').forEach((inp, i) => {
+  inp.onchange = async () => {
+    const f = inp.files[0]; inp.value = '';
+    if (!f) return;
+    try { shots[i] = await shrinkPhoto(f); } catch { bubble('ai err', 'I could not open that photo. Try another one.'); }
+    paintShots();
+  };
+});
+$('#shotsGo').onclick = () => {
+  if (aiBusy || !conn || shots.includes(null)) return;
+  chatSend('Build my real car!', shots.slice()); paintShots();
+};
+paintShots();
 function shrinkPhoto(file) {
   return new Promise((res, rej) => {
     const img = new Image(), url = URL.createObjectURL(file);
@@ -382,9 +404,9 @@ function shrinkPhoto(file) {
   });
 }
 function aiReply(m) {
-  aiBusy = false; $('#chatSend').disabled = false;
+  aiBusy = false; $('#chatSend').disabled = false; paintShots();
   if (waitB) { waitB.remove(); waitB = null; }
-  if (m.err) { bubble('ai err', m.err); $('#chatAdd').textContent = 'Add my car!'; return; }
+  if (m.err) { bubble('ai err', m.err); $('#chatAdd').textContent = 'Add my car!'; $('#shots').hidden = !$('#chatAdd').hidden; return; }
   bubble('ai', m.say || '', m.img);
   $('#chatAdd').hidden = !m.hasCar;
   $('#chatAdd').textContent = m.name ? `Add ${m.name}!` : 'Add my car!';
@@ -395,6 +417,7 @@ $('#chatNew').onclick = () => {
   if (conn) conn.send({ t: 'aireset' });
   $('#chatLog').replaceChildren(); bubble('ai', 'New car! 🏁 Send me a photo of your brick car, or tell me about your dream car!');
   $('#chatAdd').hidden = true; aiBusy = false; $('#chatSend').disabled = false;
+  shots.fill(null); paintShots(); $('#shots').hidden = false;
 };
 
 function sendCode(text) {

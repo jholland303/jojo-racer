@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
     const text = String(m.text || '').slice(0, 800);
     if (m.role === 'assistant') { messages.push({ role: 'assistant', content: text }); continue; }
     const img = typeof m.image === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(m.image) && m.image.length < 1_600_000 ? m.image : null;
-    messages.push({ role: 'user', content: img ? [{ type: 'text', text: text || '(a photo of my car)' }, { type: 'image_url', image_url: { url: img, detail: 'low' } }] : text });
+    messages.push({ role: 'user', content: img ? [{ type: 'text', text: text || '(a photo of my car)' }, { type: 'image_url', image_url: { url: img, detail: 'high' } }] : text });
   }
 
   let model = env('AI_MODEL', env('OPENAI_MODEL'));

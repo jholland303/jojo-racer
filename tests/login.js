@@ -78,6 +78,20 @@ let code = t.slice(t.indexOf('{ "jojoracer"')); code = code.slice(0, code.indexO
   await ph.click('#chatAdd');
   await ph.waitForSelector('#preview:not([hidden])', { timeout: 60000 });
   console.log('ai car added:', await ph.inputValue('#pvName'), '| saved note shown:', await ph.isVisible('#pvSave'));
+  // copy a real car from 3 photos: the button waits for all three, and the AI gets them in one request
+  await ph.click('#pvAgain'); await ph.click('#goAI'); await ph.click('#chatNew');
+  await h3.evaluate(() => { const c = window.__br.cloud, f = c.aiChat; c.aiChat = (b) => { window.__sent = b; return f(b); }; });
+  const px = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  for (let i = 0; i < 3; i++) {
+    if (!(await ph.isDisabled('#shotsGo'))) throw new Error('3-photo button on too early');
+    await ph.setInputFiles(`#shots label:nth-child(${i + 1}) input`, { name: 'p.png', mimeType: 'image/png', buffer: px });
+    await ph.waitForFunction((n) => document.querySelectorAll('#shots .got').length === n, i + 1);
+  }
+  await ph.screenshot({ path: OUT + 'L6-phone-photos.png' });
+  await ph.click('#shotsGo'); await ph.waitForSelector('#chatAdd:not([hidden])', { timeout: 60000 });
+  const sent = await h3.evaluate(() => window.__sent.messages.filter((x) => x.image).map((x) => x.text.slice(0, 24)));
+  if (sent.length !== 3) throw new Error('expected 3 photos, AI got ' + sent.length);
+  console.log('3 photos sent:', sent.join(' | '));
   await ph.close();
   // log out
   await h3.click('#openGarage'); await h3.click('[data-acct="out"]');
