@@ -91,6 +91,11 @@ button.mini{padding:4px 10px;min-height:32px;font-size:13px;box-shadow:2px 2px 0
 @keyframes ipop{0%{transform:scale(.4)}60%{transform:scale(1.45)}100%{transform:scale(1)}}
 @keyframes rays{0%{opacity:1;transform:scale(.4) rotate(0)}100%{opacity:0;transform:scale(1.5) rotate(60deg)}}
 .msg{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(44px,13vmin,150px);color:var(--yellow);-webkit-text-stroke:5px var(--ink);paint-order:stroke;text-align:center;text-shadow:6px 6px 0 var(--red)}
+.pass{position:absolute;left:0;top:26%;background:var(--green);color:#fff;font:400 clamp(26px,6vmin,58px) Bangers,sans-serif;letter-spacing:.04em;border:4px solid var(--ink);border-left:0;border-radius:0 16px 16px 0;padding:4px 26px;box-shadow:5px 5px 0 var(--ink);transform:translateX(-110%)}
+.pass.on{animation:passby 1.7s cubic-bezier(.2,1.4,.4,1)}
+.place.up{animation:placeup .7s cubic-bezier(.2,1.6,.4,1);transform-origin:100% 100%}
+@keyframes passby{0%{transform:translateX(-110%) skewX(-18deg)}22%,75%{transform:translateX(0)}100%{transform:translateX(-110%) skewX(-18deg)}}
+@keyframes placeup{0%{transform:scale(1)}40%{transform:scale(1.8) rotate(-8deg);color:var(--yellow)}100%{transform:scale(1)}}
 .warn{position:absolute;left:50%;top:14%;transform:translateX(-50%) rotate(-4deg);background:var(--red);color:#fff;border:4px solid var(--ink);border-radius:12px;padding:4px 18px;font-size:clamp(28px,6vmin,56px);box-shadow:5px 5px 0 var(--ink);animation:blink .3s steps(2) infinite}
 @keyframes blink{50%{background:var(--yellow);color:var(--ink)}}
 #minimap{position:fixed;right:14px;bottom:100px;width:min(22vw,220px);pointer-events:none;filter:drop-shadow(3px 3px 0 rgba(0,0,0,.6))}
@@ -121,6 +126,11 @@ dialog#adults{border:4px solid var(--ink);border-radius:22px;padding:22px;width:
 #adults input[type=email]{flex:1;font:inherit;font-weight:600;padding:10px;border:3px solid var(--ink);border-radius:10px}
 #adults .yes{background:var(--yellow)}#adults .filebtn{display:inline-block;font-weight:800;padding:10px 16px;border:3px solid var(--ink);border-radius:12px;background:var(--yellow);cursor:pointer}#adults .filebtn input{display:none}
 #memList{list-style:none;padding:0;margin:6px 0 10px;display:grid;gap:6px}#memList li{display:flex;gap:10px;align-items:center;font-weight:700}#memList small{color:#777}#memList button{margin-left:auto;padding:4px 10px}
+dialog#scores{border:4px solid var(--ink);border-radius:22px;padding:18px 22px;width:min(560px,94vw);max-height:96vh;box-shadow:10px 10px 0 var(--ink)}
+#scores h2{font-size:44px;margin:0;color:var(--red)}#scores .small{font-size:14px;color:#555;margin:0}
+#scoreList{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:3px}
+#scoreList li{display:flex;gap:12px;align-items:center;background:#f2f0ff;border:2px solid var(--ink);border-radius:10px;padding:0 14px;font-weight:800;font-size:19px;line-height:30px}
+#scoreList li:nth-child(-n+3){background:#fff4c2}#scoreList b{width:34px;text-align:center}#scoreList span{flex:1}#scoreList em{font-style:normal;color:var(--red)}
 dialog#login{border:4px solid var(--ink);border-radius:22px;padding:22px;width:min(520px,94vw);box-shadow:10px 10px 0 var(--ink)}
 #loginForm label{display:grid;gap:4px;font-weight:800;margin:10px 0}#loginForm input{font:inherit;font-weight:600;padding:10px;border:3px solid var(--ink);border-radius:10px}
 #loginForm .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}#loginForm .yes{background:var(--yellow)}#loginForm .link{background:none;border:0;box-shadow:none;text-decoration:underline;padding:4px}
@@ -180,7 +190,7 @@ body.drag::after{content:"Drop the car code here";position:fixed;inset:16px;bord
     </div>
   </div>
   <div class="right">
-    <div class="shead"><h2 class="sect">Racers</h2><div class="topbtns"><button id="acctBtn" class="mini" hidden>👤 Log in</button><button id="adultsBtn" class="mini">⚙️ Grown-ups</button><button id="fs" class="mini">⛶ Full screen</button></div></div>
+    <div class="shead"><h2 class="sect">Racers</h2><div class="topbtns"><button id="scoresBtn" class="mini">🏆 Leaderboard</button><button id="acctBtn" class="mini" hidden>👤 Log in</button><button id="adultsBtn" class="mini">⚙️ Grown-ups</button><button id="fs" class="mini">⛶ Full screen</button></div></div>
     <div id="slots"></div>
     <div class="opts">
       <div id="laps" role="group" aria-label="Laps">Laps
@@ -207,7 +217,7 @@ body.drag::after{content:"Drop the car code here";position:fixed;inset:16px;bord
     <h2>Race results</h2>
     <div id="winner"></div>
     <ol id="podium"></ol>
-    <div class="row"><button id="again" style="background:var(--yellow)">Race again</button><button id="back">Back to lobby</button></div>
+    <div class="row"><button id="again" style="background:var(--yellow)">Race again</button><button id="scoresBtn2">🏆 Leaderboard</button><button id="back">Back to lobby</button></div>
   </div>
 </section>
 
@@ -218,6 +228,12 @@ body.drag::after{content:"Drop the car code here";position:fixed;inset:16px;bord
   <div class="pastebox"><textarea id="paste" rows="2" placeholder="Or paste a car code from Claude or ChatGPT here" spellcheck="false"></textarea><button id="pasteAdd">Add car</button></div>
   <div id="carGrid"></div>
   <p class="tips"><span id="scanTips" hidden>Scan in Scaniverse (free) on the iPhone: put the car on a patterned placemat, soft daylight, slow loop around it. Crop out the table, then Share › Export › GLB. Upload from the phone's join screen or AirDrop to this computer and drop it here. </span>To copy a real car, tap <b>Make my own car</b> on a phone and take 3 photos. The orange arrow on each picture points to the front. Use Turn left / Turn right until it points out of the car's nose. <span id="saveTip">Cars are saved in this browser only.</span></p>
+</dialog>
+
+<dialog id="scores">
+  <div class="ghead"><h2>Leaderboard</h2><button id="closeScores">Close</button></div>
+  <ol id="scoreList"></ol>
+  <p class="small">1st place: 3 points. 2nd: 2 points. 3rd: 1 point. Type the same name on the phone every time.</p>
 </dialog>
 
 <dialog id="adults">
@@ -234,7 +250,10 @@ body.drag::after{content:"Drop the car code here";position:fixed;inset:16px;bord
     <p id="memMsg" class="small"></p></section>
   <section><h3>Rewards</h3><p id="adRw"></p>
     <div class="row"><button id="rwAll">Unlock everything</button><button id="rwReset">Start rewards over</button></div>
-    <p class="small">Kids start with 5 racers and 4 cars. Every finished race unlocks one more (the first race unlocks two). Cars they make are always open.</p></section>
+    <p class="small">Kids start with 5 racers and 4 cars. Every finished race unlocks one more (the first race unlocks two, and some cars bring a racer with them). Cars they make are always open.</p></section>
+  <section><h3>Leaderboard</h3>
+    <div class="row"><button id="scReset">Start leaderboard over</button></div>
+    <p class="small">Points are kept in this browser.</p></section>
   <section><h3>AI car designer</h3><p id="adAi"></p></section>
   <p class="small"><a href="setup.html" target="_blank">Setup guide</a> (Supabase logins, family AI key)</p>
 </dialog>

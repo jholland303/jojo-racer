@@ -24,19 +24,22 @@ const B = process.env.BASE || 'http://localhost:8765/', OUT = process.env.OUT ||
   await p.screenshot({ path: OUT + 'R1-phone-locks.png' });
   const order = await h.evaluate(async () => (await import('./js/unlocks.js')).lockedQueue(window.__br.garage.cars).map((x) => x.name));
   console.log('unlock order:', order.join(' > '));
+  const all = [];
   for (let race = 1; race <= order.length; race++) {
     await h.evaluate(() => { window.__br.startRace(); window.__br.showResults(); });
     await h.waitForSelector('#reward:not([hidden])', { timeout: 10000 });
     const got = await h.$$eval('#rwItems b', (x) => x.map((e) => e.textContent));
+    all.push(...got);
     console.log(`race ${race}:`, await h.textContent('#rwTitle'), got.join(' + '), '|', await h.textContent('#rwNote'));
     if (race === 1) { await h.screenshot({ path: OUT + 'R2-tv-reward.png' }); await p.waitForSelector('#reward:not([hidden])'); await p.screenshot({ path: OUT + 'R3-phone-reward.png' }); await p.click('#rwOk'); }
     await h.click('#rwOk'); await h.evaluate(() => window.__br.toLobby());
     if (!(await h.$eval('#rwNote', (e) => /more to unlock/.test(e.textContent)))) break;
   }
+  if (all.join() !== order.join()) errs.push('prizes came out of order: ' + all.join(' > '));
   await h.screenshot({ path: OUT + 'R4-last.png' });
   await p.waitForTimeout(600);
   console.log('end:', JSON.stringify(await lists()));
   await h.evaluate(() => { window.__br.startRace(); window.__br.showResults(); }); await h.waitForTimeout(3500);
   console.log('after all unlocked, popup shown:', await h.isVisible('#reward'));
-  console.log('ERRORS:', errs); await b.close();
+  console.log('ERRORS:', errs); await b.close(); process.exit(errs.length ? 1 : 0);
 })();

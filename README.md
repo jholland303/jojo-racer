@@ -13,9 +13,9 @@ Build a brick car, scan it with an iPhone, race it in the browser. Phones are th
 
 Maps: **Spider City NYC** (night city, Brooklyn Bridge, Statue of Liberty, Empire State Building, rooftop gap jump), **South Padre Island** (underwater glass tunnel, sandcastle, pier jump), **Breckenridge** (Old Town Main Street, gondola, slopeside hotel, ski jump, ice lake, snow tunnel), **Chula Vista Ranch** (dirt roads, barn and pavilion you drive through, cows, deer, hay-bale jump).
 
-Riders: Jojo (main character), Dingo, Barry, No No, G, Quack Quack, Baby. Built-in cars: Red Racer, Tow Truck, Sunny Buggy, Skid Steer, Big Black SUV and Padre Cart (stretch golf cart, flashing lights). More riders and cars can come from a *pack* (below).
+Riders: Jojo (main character), Dingo, Barry, No No, G, Quack Quack, Baby. Built-in cars: Red Racer, Tow Truck, Sunny Buggy, Skid Steer, Papo's Messy SUV and Padre Cart (stretch golf cart, flashing lights). More riders and cars can come from a *pack* (below).
 
-**Rewards:** racers start with 5 riders (Jojo, Dingo, Barry, No No, G) and 4 cars (Red Racer, Tow Truck, Sunny Buggy, Skid Steer). Every finished race unlocks the next rider or car, and the first race unlocks two. Locked ones show as dark silhouettes on the phones. Cars the kids make are always open. A pack can mark one rider or car `finale: true` to make it the last reward. ⚙️ Grown-ups can unlock everything or start the rewards over. Progress is saved in the big screen's browser (`site/js/unlocks.js`).
+**Rewards:** racers start with 5 riders (Jojo, Dingo, Barry, No No, G) and 4 cars (Red Racer, Tow Truck, Sunny Buggy, Skid Steer). Every finished race unlocks the next rider or car, and the first race unlocks two. Two cars bring a rider in the same race: Padre Cart brings Quack Quack, and the family pack's Miles Mobile brings Baby. Locked ones show as dark silhouettes on the phones. Cars the kids make are always open. A pack can mark one rider or car `finale: true` to make it the last reward. ⚙️ Grown-ups can unlock everything or start the rewards over. Progress is saved in the big screen's browser (`site/js/unlocks.js`).
 
 Mystery bricks: Turbo, Brick (drop behind you), Shield, **Rocket** (40% chance, chases the racer one place ahead) and **Star** (last place only: faster, see-through, can't be hit, spins out anyone it touches). Driving through a mystery brick while holding an item leaves it for someone else. The winner gets a trophy on the podium.
 
@@ -57,11 +57,13 @@ public by design (row-level security does the guarding). The OpenAI key and the 
 or the browser. Test without Supabase: add `&mockcloud` to the host URL (any email, password `racer123`), or run
 `node tests/login.js`.
 
+**Leaderboard:** 🏆 on the lobby and results screens. Finishing 1st, 2nd or 3rd gives 3, 2 or 1 points to the name typed on the phone (capitals don't matter). Computer racers and keyboard players get no points. Points stay in the big screen's browser (`site/js/scores.js`); a pack can add starting scores with `setScores`, so family names stay out of the public code.
+
 ## Packs (your own riders and cars)
 A pack is one `.js` file that adds riders and cars, or replaces built-in ones, without changing the game. Load it in
 ⚙️ Grown-ups › *Load a pack file*; it stays on that computer, and the owner can share it with the family account so
 every family login gets it. Packs are code: only load ones you wrote or trust. Example: `tests/fixtures/test-pack.js`;
-the API is in `site/js/packs.js` (`addStyle`, `addCars`, `addRiders`, plus the car and rider kits). Keep packs with
+the API is in `site/js/packs.js` (`addStyle`, `addCars`, `addRiders`, `setScores`, plus the car and rider kits). Keep packs with
 characters you don't own out of a public repo.
 
 ## AI car designer: three ways

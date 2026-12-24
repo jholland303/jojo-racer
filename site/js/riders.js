@@ -241,7 +241,6 @@ const DEFS = {
       rect(x, '#fff', 0, 80, 100, 3);
     },
     back: (x) => { rect(x, '#fff', 0, 0, 100, 3); x.fillStyle = '#fff'; x.font = 'bold 50px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('7', 50, 44); rect(x, '#fff', 0, 80, 100, 3); },
-    hat: 'cap', capColor: '#d01012', hairColor: '#5a3416',
   },
   barry: {
     name: 'Barry', blurb: 'Tongue out, always.',
@@ -255,21 +254,19 @@ const DEFS = {
       rect(x, '#006a22', 0, 82, 100, 8); line(x, '#004d18', 1.2, [[0, 82], [100, 82]]);
     },
     back: (x) => { x.beginPath(); x.ellipse(50, 0, 36, 34, 0, 0, Math.PI); x.fillStyle = '#006a22'; x.fill(); x.strokeStyle = '#004d18'; x.lineWidth = 1.5; x.stroke(); rect(x, '#006a22', 0, 82, 100, 8); line(x, '#004d18', 1.2, [[0, 82], [100, 82]]); },
-    hat: 'messy', hairColor: '#3b2414', hood: '#00852b',
+    hood: '#00852b',
   },
   nono: {
     name: 'No No', blurb: 'Gritted grin with two gold teeth.',
     skin: YELLOW, shirt: '#1d1d21', arm: '#1d1d21', hand: '#111113', leg: '#3a3d45',
     face: { mouth: 'gold', brows: 'thick' },
     torso: skiJacket('#9ba19d', false), back: skiBack('#9ba19d', false),
-    hat: 'beanie', capColor: '#5b6067', cuffColor: '#9ba19d',
   },
   g: {
     name: 'G', blurb: 'The biggest smile on the mountain.',
     skin: YELLOW, shirt: '#1d1d21', arm: '#1d1d21', hand: '#111113', leg: '#24324a',
     face: { mouth: 'huge', brows: 'thick' },
     torso: skiJacket('#e4002b', true), back: skiBack('#e4002b', true),
-    hat: 'beanie', capColor: '#e4002b', cuffColor: '#1d1d21', pom: '#f4f4f4',
   },
   quack: {
     name: 'Quack Quack', blurb: 'In his yellow duck suit.',
@@ -593,6 +590,11 @@ export function makeRider(id, pose = 'seated') {
     const hand = add(piv, handGeo(), handMat, s * 0.09, -0.755, 0.135); hand.rotation.x = -0.3;
     piv.rotation.x = pose === 'seated' ? -0.9 : 0; // seated: hands on the wheel
     up.add(piv); arms.push(piv);
+  }
+  if (d.hold) {         // something in the right hand: +z runs up through the fist, -y points ahead
+    const it = d.hold(); it.position.set(-0.09, -0.755, 0.135); it.rotation.x = -0.3;
+    arms[0].add(it);
+    if (pose !== 'seated') arms[0].rotation.x = -1.15;
   }
 
   // ---- head

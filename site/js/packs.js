@@ -5,7 +5,8 @@
 //   export default function (api) {
 //     api.addStyle('myStyle', (K, color) => { ...build with K (see cars.js kit())...; return { y, z }; });
 //     api.addCars([{ id: 'b-mine', name: 'My Car', color: 0xff0000, style: 'myStyle', stats: { speed: 1, turn: 1 }, replaces: 'b-racer' }]);
-//     api.addRiders({ myrider: { name, blurb, skin, shirt, ... } }, 'jojo');   // see riders.js DEFS
+//     api.addRiders({ myrider: { name, blurb, skin, shirt, hold, ... } }, 'jojo');   // see riders.js DEFS; hold() returns a model for the right hand
+//     api.setScores([{ name: 'Mia', pts: 12 }]);   // starting scores for the leaderboard
 //   }
 //
 // Where packs come from: a file picked on this computer (kept in this browser), or the family
@@ -13,6 +14,7 @@
 import * as THREE from 'three';
 import { CAR_KIT, addStyle } from './cars.js';
 import { RIDER_KIT, addRiders } from './riders.js';
+import { setStart } from './scores.js';
 
 const LOCAL = 'jr-family-pack';
 const loaded = new Set();
@@ -32,6 +34,7 @@ export async function runPack(code, garage) {
     car: { ...CAR_KIT, THREE },
     rider: RIDER_KIT,
     addStyle,
+    setScores: setStart,
     addCars: (list) => cars.push(...list),
     addRiders: (defs, a) => { Object.assign(riders, defs); after = after || a; },
   });

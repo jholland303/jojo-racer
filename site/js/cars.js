@@ -249,7 +249,7 @@ const BUILTINS = [
   { id: 'b-towtruck', name: 'Tow Truck', color: 0x8a4b2a, style: 'tow', stats: { speed: 0.96, turn: 1.05 } },
   { id: 'b-buggy', name: 'Sunny Buggy', color: COLORS.yellow, style: 'buggy', stats: { speed: 1.0, turn: 1.01 } },
   { id: 'b-skid', name: 'Skid Steer', color: COLORS.white, style: 'skid', stats: { speed: 0.95, turn: 1.06 } },
-  { id: 'b-suv', name: 'Big Black SUV', color: 0x0d0d10, style: 'suv', stats: { speed: 1.03, turn: 0.97 } },
+  { id: 'b-suv', name: "Papo's Messy SUV", color: 0x0d0d10, style: 'suv', stats: { speed: 1.03, turn: 0.97 } },
   { id: 'b-padre', name: 'Padre Cart', color: 0x1f6fd1, style: 'padre', stats: { speed: 0.97, turn: 1.04 } },
 ];
 

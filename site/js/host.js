@@ -9,6 +9,7 @@ import { cloud, initCloud } from './cloud.js';
 import { looksLikeRecipe } from './recipe.js';
 import { RIDERS, makeRider, makeTrophy } from './riders.js';
 import { carOpen, riderOpen, award, progress } from './unlocks.js';
+import { POINTS, addPoints, board, resetScores } from './scores.js';
 import { COLORS, brick, canvasTexture, skyTexture } from './bricks.js';
 import { sfx, music, setMusic, musicIsOn, unlockAudio } from './sfx.js';
 
@@ -239,7 +240,7 @@ function onConn(conn) {
     if (m.t === 'join') {
       if (m.v && m.v !== VERSION) conn.send({ t: 'reload', v: VERSION }); // older phone page: ask it to refresh once
       const clientId = String(m.clientId || '').slice(0, 40);
-      const name = String(m.name || 'Racer').replace(/\s+/g, ' ').trim().slice(0, 14) || 'Racer';
+      const name = String(m.name || 'Racer').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Racer';
       p = players.find((x) => x.kind === 'phone' && x.clientId === clientId) || null;
       if (p) {
         if (p.conn && p.conn !== conn) p.conn.close();
@@ -801,6 +802,20 @@ function rank() {
   sorted.forEach((r, i) => { r.place = i; });
 }
 
+// A player who overtakes someone gets a burst of bricks and a "Passed ..!" banner on their part of the screen.
+function checkPasses(was, dt) {
+  racers.forEach((r, i) => {
+    r.passT = Math.max(0, (r.passT || 0) - dt);
+    if (!r.player || r.finished || raceT < 2 || r.passT > 0 || r.place >= was[i]) return;
+    const o = racers.find((x, j) => was[j] < was[i] && x.place > r.place);
+    if (!o) return;
+    r.passT = 2.5; // side by side racers swap places often: one cheer, then a break
+    r.passed = o.name; r.passN = (r.passN || 0) + 1;
+    burst(r.x, r.y + 2, r.z, [r.color, 0xf5cd2f, 0xffffff], 16);
+    sfx.jump();
+  });
+}
+
 function allReady() { phase = 'countdown'; $('#startNow').hidden = true; sfx.lap(false); players.forEach(sendState); }
 function step(dt) {
   track.update(dt);
@@ -828,7 +843,9 @@ function step(dt) {
     for (const r of racers) stepRacer(r, inputFor(r, dt), dt);
     stepRockets(dt);
     collide();
+    const was = racers.map((r) => r.place);
     rank();
+    checkPasses(was, dt);
     const humans = racers.filter((r) => r.player);
     const allDone = humans.length && humans.every((r) => r.finished);
     if (allDone && (endTimer < 0 || endTimer > 3)) endTimer = 3;          // short pause, then podium
@@ -1022,6 +1039,7 @@ function buildHud() {
       <div class="place"></div><div class="lap"></div>
       <div class="itembox"></div>
       <div class="warn" hidden>ROCKET!</div>
+      <div class="pass"></div>
       <div class="msg"></div>
     </div>`).join('');
   const { minX, maxX, minZ, maxZ } = track.bounds;
@@ -1053,6 +1071,11 @@ function updateHud(humans, R) {
       ib.className = 'itembox'; if (popped) { void ib.offsetWidth; ib.className = 'itembox pop'; }
     }
     el.querySelector('.warn').hidden = !(r.warnT > 0);
+    const ps = el.querySelector('.pass');
+    if (r.passN && ps.dataset.n !== String(r.passN)) {
+      ps.dataset.n = r.passN; ps.textContent = `Passed ${r.passed}!`;
+      for (const [x, c] of [[ps, 'on'], [el.querySelector('.place'), 'up']]) { x.classList.remove(c); void x.offsetWidth; x.classList.add(c); }
+    }
     let msg = '';
     if (phase === 'ready') msg = r.ready ? 'READY!' : (r.player.kind === 'kb' ? `Press ${r.player.kb ? 'Enter' : 'Space'} when ready` : 'Tap READY on your phone');
     else if (phase === 'countdown') msg = cd > 3 ? 'Get ready' : String(Math.ceil(cd));
@@ -1087,9 +1110,12 @@ function showResults() {
   $('#winner').textContent = w ? `${w.player ? w.player.name : w.name} wins!` : 'Race over';
   $('#podium').innerHTML = sorted.map((r) => {
     const car = garage.get(r.carId);
+    // computer racers and keyboard players have no typed name, so they get no points
+    const pts = r.finished && r.player && r.player.kind === 'phone' ? POINTS[r.place] : 0;
+    if (pts) addPoints(r.player.name, pts);
     return `<li style="--c:#${new THREE.Color(r.color).getHexString()}"><b>${ord(r.place + 1)}</b>
       <img src="${riderThumbs[r.riderId] || ''}" alt="">${car ? `<img src="${car.thumb}" alt="">` : '<i></i>'}<span>${esc(r.player ? r.player.name : r.name + ' (CPU)')}</span>
-      <em>${r.finished ? fmt(r.finishTime) : 'still racing'}</em></li>`;
+      <em>${r.finished ? fmt(r.finishTime) : 'still racing'}${pts ? ` <strong>+${pts}</strong>` : ''}</em></li>`;
   }).join('');
   racers.forEach((r) => { r.g.visible = false; });
   rockets.forEach((h) => scene.remove(h.mesh)); rockets = [];
@@ -1118,6 +1144,16 @@ function giveRewards() {
   }, 2500);
 }
 $('#rwOk').onclick = () => { $('#reward').hidden = true; };
+
+// ---------- leaderboard ----------
+function openScores() {
+  const rows = board();
+  $('#scoreList').innerHTML = rows.map((x, i) => `<li><b>${['🥇', '🥈', '🥉'][i] || i + 1}</b><span>${esc(x.name)}</span><em>${x.pts}</em></li>`).join('') || '<li>Nobody has points yet. Go race!</li>';
+  $('#scores').showModal();
+}
+$('#scoresBtn').onclick = $('#scoresBtn2').onclick = openScores;
+$('#closeScores').onclick = () => $('#scores').close();
+$('#scReset').onclick = () => { if (confirm('Erase all points won in races? Starting scores from the family pack stay.')) { resetScores(); toast('Leaderboard started over'); } };
 
 function toLobby() {
   $('#reward').hidden = true;
